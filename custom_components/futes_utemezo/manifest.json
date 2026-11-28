@@ -1,0 +1,12 @@
+{
+  "domain": "futes_utemezo",
+  "name": "Fűtés ütemező",
+  "codeowners": ["@moddzzi"],
+  "config_flow": true,
+  "dependencies": ["http", "frontend", "panel_custom", "websocket_api"],
+  "documentation": "https://github.com/moddzzi/futes_utemezo",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/moddzzi/futes_utemezo/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

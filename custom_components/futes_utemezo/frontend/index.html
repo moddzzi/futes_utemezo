@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fűtés ütemező</title>
+<style>
+:root{--bg:#f5f3ef;--panel:#fff;--text:#24211e;--muted:#6d675f;--line:#d8d2c9;--grid:#ece8e1;--accent:#8cc7c0;--fill:rgba(140,199,192,.3);--onacc:#17403c;--bar:#2b2724;--bart:#f5f3ef;--hot:#e03131;--mid:#2f9e44;--cold:#2f7cf6;--dot:#8db8f5;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171513;--panel:#211e1b;--text:#ece8e2;--muted:#a39c92;--line:#3a352f;--grid:#2c2824;--accent:#6fb3ab;--fill:rgba(111,179,171,.25);--onacc:#0f2a27;--bar:#0e0d0c;--bart:#ece8e2;--hot:#ff6b6b;--mid:#69db7c;--cold:#74a7ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171513;--panel:#211e1b;--text:#ece8e2;--muted:#a39c92;--line:#3a352f;--grid:#2c2824;--accent:#6fb3ab;--fill:rgba(111,179,171,.25);--onacc:#0f2a27;--bar:#0e0d0c;--bart:#ece8e2;--hot:#ff6b6b;--mid:#69db7c;--cold:#74a7ff;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+header{background:var(--bar);color:var(--bart);display:flex;align-items:center;gap:14px;padding:8px 14px;flex-wrap:wrap}
+header h1{font-size:16px;margin:0;font-weight:650}
+.info{display:flex;gap:4px 18px;flex-wrap:wrap;font-size:13px;flex:1}
+.info b{color:var(--accent)}
+button{font:inherit;cursor:pointer;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 11px}
+button:hover{border-color:var(--accent)}
+#tog{background:transparent;color:var(--bart);border-color:rgba(255,255,255,.3);font-size:18px;line-height:1;padding:4px 10px}
+#all{background:#c92a2a;border-color:#c92a2a;color:#fff;font-weight:600}
+#all.on{background:#2b8a3e;border-color:#2b8a3e}
+.offb{display:none;background:#c92a2a;color:#fff;text-align:center;padding:5px 10px;font-size:13px}
+.offb.on{display:block}
+.layout{flex:1;display:flex;min-height:0;position:relative}
+.side{width:226px;box-sizing:border-box;flex:none;background:var(--panel);border-right:1px solid var(--line);padding:10px;overflow:hidden auto;display:flex;flex-direction:column;gap:5px}
+.closed .side{display:none}
+.side h2{font-size:11px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:7px 0 1px}
+.side h2:first-child{margin-top:0}
+.side button{font-size:13px;padding:4px 8px}
+.side .pri{background:var(--accent);border-color:var(--accent);color:var(--onacc)}
+select{font:inherit;font-size:13px;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;width:100%;box-sizing:border-box;padding:5px 6px}
+.cn{display:flex;align-items:center;justify-content:space-between;gap:4px}
+.cn b{font-size:12.5px}
+.mu{font-size:12.5px;display:flex;align-items:center;gap:5px;color:var(--muted)}
+.mu input{width:auto}
+.cal{display:grid;grid-template-columns:20px repeat(7,1fr);gap:2px}
+.wd{font-size:10px;text-align:center;color:var(--muted)}
+.side .cal button{padding:0;height:25px;font-size:12px;border-radius:6px;position:relative;background:var(--bg)}
+.side .cal .wn{font-size:10px;color:var(--muted)}
+.cd.set::after{content:"";position:absolute;right:3px;bottom:3px;width:5px;height:5px;border-radius:50%;background:var(--dot)}
+.side .cal .cd.sel{background:var(--fill);border-color:var(--accent)}
+.side .cal .cd.ed{background:var(--accent);color:var(--onacc);border-color:var(--accent)}
+.cd.ed.set::after{background:var(--onacc)}
+.cd.td{font-weight:700;box-shadow:inset 0 0 0 1px var(--muted)}
+.note{font-size:12.5px;color:var(--muted);min-height:18px}
+.mini{font-size:11px;color:var(--muted);margin:2px 0 0;line-height:1.35}
+.alm{display:none;background:#c92a2a;color:#fff;border-radius:8px;padding:5px 10px;font-size:13px;margin:6px 0}.alm.on{display:block}
+.pr{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;margin-bottom:6px}.pr input{width:84px;flex:none;margin-right:30px}
+main{flex:1;min-width:0;overflow:auto;padding:10px 12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px}
+.ct{font-weight:600;font-size:14px}
+.hint{color:var(--muted);font-size:12.5px;margin:0 0 4px}
+svg{width:100%;height:auto;max-height:calc(100vh - 235px);display:block;cursor:crosshair;user-select:none;-webkit-user-select:none}
+svg text{fill:var(--muted);font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{border-radius:999px;border-left-width:5px;padding:3px 10px;font-size:13px}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:18px;width:min(320px,90vw)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog h3{margin:0 0 12px;font-size:16px}
+.row{display:flex;gap:10px;margin-bottom:10px}
+.row label{flex:1;font-size:12.5px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 8px;width:100%;box-sizing:border-box}
+.err{color:#c92a2a;font-size:13px;min-height:18px}
+.mr{display:flex;gap:6px;align-items:center;margin-bottom:6px}.mr input{flex:1;min-width:0}.mr select{flex:1}.mr button{padding:4px 9px}
+.mh{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:12px 0 6px}
+#mdlg{width:min(680px,94vw);max-height:88vh;overflow:auto}
+.btns{display:flex;gap:8px;justify-content:flex-end;margin-top:6px}
+.btns .pri{background:var(--accent);border-color:var(--accent);color:var(--onacc)}
+.btns .del{margin-right:auto;color:#c92a2a}
+@media(max-width:700px){.side{position:absolute;z-index:5;top:0;bottom:0;left:0;box-shadow:4px 0 16px rgba(0,0,0,.25)}}
+#thm{background:transparent;color:var(--bart);border-color:rgba(255,255,255,.3)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.tile{border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--bg);display:flex;flex-direction:column;gap:6px}
+.sl{font-size:13px}
+.plus{border:2px dashed var(--line);border-radius:12px;min-height:110px;display:flex;align-items:center;justify-content:center;font-size:44px;line-height:1;color:var(--muted);background:transparent;padding:0}
+.plus:hover{border-color:var(--accent);color:var(--text)}
+.fld{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--muted);margin-bottom:10px}
+#pdlg{width:min(360px,92vw)}
+.lrow{display:grid;grid-template-columns:1fr 1.3fr 1.3fr auto;gap:6px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:13px}
+.lrow input{padding:3px 6px}.lrow button{padding:3px 8px;font-size:12.5px}.lrow span{overflow-wrap:anywhere}
+.lh{color:var(--muted);font-size:11.5px;text-transform:uppercase}
+.plus-l{width:100%;border:2px dashed var(--line);background:transparent;color:var(--muted);padding:5px;margin-top:8px;border-radius:8px}
+.plus-l:hover{border-color:var(--accent);color:var(--text)}
+#edlg{width:min(480px,94vw);max-height:88vh;overflow:auto}
+@media(max-width:560px){.lrow{grid-template-columns:1fr 1fr}}
+.side button{box-sizing:border-box;max-width:100%}
+#mng,#mon,#apply,#clr{text-align:left;padding-left:14px}
+</style>
+</head>
+<body>
+<header>
+  <button id="tog" title="Menü elrejtése / megjelenítése" aria-label="Menü">☰</button>
+  <h1>Fűtés ütemező</h1>
+  <div class="info" id="info"></div>
+  <button id="thm" title="Nappali / esti színvilág"></button>
+  <button id="all" title="Minden párosított konnektor / fűtés egyszerre"></button>
+</header>
+<div class="offb" id="offb"></div>
+<div class="layout" id="layout">
+  <aside class="side">
+    <h2>Hőmérő</h2>
+    <select id="th"></select>
+    <button id="mng">Hőmérő - Konnektor párosítás…</button>
+    <h2>Naptár</h2>
+    <div class="cn"><button id="pv" aria-label="Előző hónap">◀</button><b id="mt2"></b><button id="nx" aria-label="Következő hónap">▶</button></div>
+    <div class="cal" id="cal"></div>
+    <div class="cn"><button id="today">Ma</button><label class="mu"><input type="checkbox" id="multi"> Több nap (érintő)</label></div>
+    <button id="mon">Egész hónap kijelölése</button>
+    <button id="apply" class="pri">Séma másolása a kijelöltekre</button>
+    <button id="clr">Kijelöltek sémájának törlése</button>
+    <div class="note" id="note"></div>
+    <p class="mini"><b>Séma másolása:</b> 1) jelöld ki a cél napo(ka)t (Ctrl / Shift + kattintás), 2) Ctrl + kattints a forrás napra (az lesz a szerkesztett nap), 3) nyomd meg a „Séma másolása a kijelöltekre” gombot.</p>
+  </aside>
+  <main>
+    <div class="card">
+      <div class="ct" id="ct"></div>
+      <div class="alm" id="alm"></div>
+      <p class="hint">Jobb gomb (érintőn hosszú nyomás) a grafikonon: új pont / módosítás / törlés. Színek: <span style="color:var(--cold)">■ 20 °C alatt</span> <span style="color:var(--mid)">■ 20–22 °C</span> <span style="color:var(--hot)">■ 22 °C felett</span></p>
+      <svg id="svg" viewBox="0 0 960 330" role="img" aria-label="Napi hőmérséklet-ütemezés"></svg>
+      <div class="chips" id="chips"></div>
+    </div>
+  </main>
+</div>
+
+<dialog id="dlg">
+  <h3 id="dt">Új pont</h3>
+  <div class="row">
+    <label>Óra (0–23)<input id="hh" type="number" min="0" max="23" step="1"></label>
+    <label>Perc (0–59)<input id="mm" type="number" min="0" max="59" step="1"></label>
+    <label>Hőfok (°C)<input id="tt" type="number" min="5" max="30" step="0.5"></label>
+  </div>
+  <div class="err" id="err"></div>
+  <div class="btns">
+    <button class="del" id="del">Törlés</button>
+    <button id="cancel">Mégse</button>
+    <button class="pri" id="ok">Mentés</button>
+  </div>
+</dialog>
+
+<dialog id="mdlg">
+  <h3>Hőmérő - Konnektor párosítás</h3>
+  <div class="mr"><button id="ents">Választható eszközök…</button></div>
+  <div id="tiles" class="tiles"></div>
+  <div class="mh">Védelem – <span id="pn2"></span></div>
+  <div id="pr"></div>
+  <div class="btns"><button class="pri" id="mclose">Kész</button></div>
+</dialog>
+
+<dialog id="pdlg">
+  <h3 id="pt2">Új párosítás</h3>
+  <p class="hint" id="pnote"></p>
+  <label class="fld">Név (pl. szoba)<input id="pname" placeholder="pl. Nappali"></label>
+  <label class="fld">Hőmérő<select id="psel"></select></label>
+  <label class="fld">Konnektor<select id="pplg"></select></label>
+  <div class="err" id="perr"></div>
+  <div class="btns"><button id="pcancel">Mégse</button><button class="pri" id="pok">Párosítás</button></div>
+</dialog>
+
+<dialog id="edlg">
+  <h3>Választható eszközök</h3>
+  <p class="hint">Itt döntöd el, mely Home Assistant entitások jelenjenek meg a párosításnál. Alapból a hőmérséklet-érzékelők (Hőmérő) és a kapcsolók (Konnektor) vannak bejelölve. Minta lista.</p>
+  <div class="mr"><input id="eq" placeholder="Keresés névre vagy azonosítóra…"><select id="ef" style="flex:none;width:130px"><option value="">Mind</option><option value="s">Hőmérő</option><option value="p">Konnektor</option><option value="n">Nem látható</option></select></div>
+  <div id="el"></div>
+  <div class="btns"><button id="erst">Alaphelyzet</button><button class="pri" id="eok">Kész</button></div>
+</dialog>
+
+<script>
+const KEY="nobo-sched-v2",TMIN=5,TMAX=30,W=960,H=330,M={l:54,r:18,t:14,b:34};
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,"0"),fmt=t=>pad(t/60|0)+":"+pad(t%60),fv=v=>String(v).replace(".",",")+" °C";
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const uid=()=>"x"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const newT=(id,name)=>({id,name,sensor:null,plug:null,map:{}});
+/* dátum segédek: kulcs = "ÉÉÉÉ-HH-NN" */
+const dk=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const pd=k=>{const[a,b,c]=k.split("-").map(Number);return new Date(a,b-1,c)};
+const addD=(k,n)=>{const d=pd(k);d.setDate(d.getDate()+n);return dk(d)};
+const lbl=k=>pd(k).toLocaleDateString("hu-HU",{year:"numeric",month:"long",day:"numeric",weekday:"long"});
+const wk=d=>{const u=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));u.setUTCDate(u.getUTCDate()+4-(u.getUTCDay()||7));return Math.ceil(((u-Date.UTC(u.getUTCFullYear(),0,1))/864e5+1)/7)};
+
+let S=null;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.thermos))S={open:true,off:false,theme:"light",thermos:[],cur:""};
+if(S.plugs){S.thermos.forEach(t=>{const p=S.plugs.find(x=>x.id===t.plug);t.plug=p&&p.eid?{id:p.eid,name:p.name||p.eid}:null;t.sensor=null});delete S.plugs}
+S.thermos=S.thermos.filter(t=>t.plug||t.sensor||Object.keys(t.map||{}).length);
+S.thermos.forEach(t=>{if(!t.map)t.map={}});
+if(!S.draft)S.draft=newT("draft","Nincs hőmérő");
+const T=()=>S.thermos.find(t=>t.id===S.cur)||S.thermos[0]||S.draft;
+const D=()=>T().map;
+/* Home Assistant híd (csak ha az oldal a HA panelben fut) */
+const inHA=window.parent!==window;
+let ST={},loaded=false,saveT=null,_rid=0;const _pend={};
+window.addEventListener("message",e=>{const m=e.data;if(e.origin!==location.origin||!m||!m.futes||!_pend[m.id])return;const p=_pend[m.id];delete _pend[m.id];m.ok?p.res(m.result):p.rej(new Error(m.error))});
+const bridge=(cmd,payload)=>new Promise((res,rej)=>{const id=++_rid;_pend[id]={res,rej};parent.postMessage({futes:1,id,cmd,payload},location.origin);setTimeout(()=>{if(_pend[id]){delete _pend[id];rej(new Error("időtúllépés"))}},8000)});
+async function haSave(){
+  saveT=null;
+  const d=JSON.parse(JSON.stringify(S));d.thermos.forEach(t=>delete t.alarm);delete d.theme;delete d.open;
+  try{await bridge("ws",{type:"futes_utemezo/set",data:d})}catch(e){note("Mentés a Home Assistantba nem sikerült: "+e.message)}
+}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(inHA&&loaded){clearTimeout(saveT);saveT=setTimeout(haSave,600)}};
+const today=dk(new Date());
+let edit=today,anchor=today,sel=new Set([today]),multi=false,view={y:new Date().getFullYear(),m:new Date().getMonth()},editing=null,clrArm=false;
+const pts=(k=edit)=>(D()[k]||[]).sort((a,b)=>a.t-b.t);
+const tidy=k=>{if(D()[k]&&!D()[k].length)delete D()[k]};
+const plugName=()=>{const p=T().plug;return p?esc(p.name||p.id):"nincs párosítva"};
+const colr=v=>v>22?"var(--hot)":v<20?"var(--cold)":"var(--mid)";
+const P=()=>T().prot||(T().prot={max:2,min:20,stale:180});
+const X=t=>M.l+t/1440*(W-M.l-M.r),Y=v=>M.t+(TMAX-v)/(TMAX-TMIN)*(H-M.t-M.b);
+const note=s=>{$("note").textContent=s};
+
+function current(){
+  const n=new Date(),k=dk(n),m=n.getHours()*60+n.getMinutes(),L=pts(k);
+  let cur=null,nxt=null;
+  for(const p of L){if(p.t<=m)cur=p;else if(!nxt)nxt=p}
+  if(!cur){const pv=pts(addD(k,-1));if(pv.length)cur=pv[pv.length-1]}
+  let nl="";
+  if(nxt)nl=fmt(nxt.t)+" → "+fv(nxt.v);
+  else{const tm=pts(addD(k,1));if(tm.length)nl="holnap "+fmt(tm[0].t)+" → "+fv(tm[0].v)}
+  return{k,m,cur,nl,n};
+}
+function renderInfo(){
+  const c=current(),n=c.n;
+  $("info").innerHTML=
+    `<span>Ma: <b>${pad(n.getHours())}:${pad(n.getMinutes())}</b></span>`+
+    `<span>Célhőfok most (ma): <b>${S.off?"KI":c.cur?fv(c.cur.v):"ma nincs séma"}</b></span>`+
+    `<span>Következő váltás: <b>${S.off?"—":c.nl||"nincs"}</b></span>`+
+    `<span>Konnektor: <b>${plugName()}</b></span>`+
+    ((st=>st&&st.temp!=null?`<span>Mért: <b>${fv(st.temp)}</b> · konnektor: <b>${st.on?"be":"ki"}</b></span>`:"")(ST[T().id]))+
+    S.thermos.filter(t=>t.alarm).map(t=>`<span style="color:#ff8787">⚠ Hiba: <b>${esc(t.name)}</b></span>`).join("");
+  $("ct").textContent=`${lbl(edit)} · ${T().name} · ${pts().length} pont · kijelölve: ${sel.size} nap`;
+  const al=T().alarm,am=$("alm");
+  am.className="alm"+(al?" on":"");
+  am.textContent=al?`⚠ ${al.msg} (${lbl(al.k)}, ${fmt(al.t)})`:"";
+  $("offb").className="offb"+(S.off?" on":"");
+  $("offb").textContent=`Minden fűtés ki van kapcsolva – az ütemezés szünetel (${S.thermos.filter(t=>t.plug).length} párosított konnektor).`;
+  $("all").textContent=S.off?"▶ Fűtés engedélyezése":"⏻ Minden fűtés ki";
+  $("all").className=S.off?"on":"";
+}
+function renderChart(){
+  const o=v=>(TMAX-v)/(TMAX-TMIN);
+  let g="<defs>"+["g","gf"].map((id,i)=>`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${Y(TMAX)}" y2="${Y(TMIN)}">`+
+    [[0,"hot"],[o(22.05),"hot"],[o(22.05),"mid"],[o(19.95),"mid"],[o(19.95),"cold"],[1,"cold"]].map(([f,c])=>`<stop offset="${f}" style="stop-color:var(--${c})"${i?' stop-opacity=".2"':""}/>`).join("")+"</linearGradient>").join("")+"</defs>";
+  for(let v=TMIN;v<=TMAX;v++){
+    const mj=v%5===0;
+    g+=`<line x1="${M.l}" x2="${W-M.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)" stroke-width="${mj?1.4:.6}"/>`;
+    if(mj)g+=`<text x="${M.l-8}" y="${Y(v)+4}" text-anchor="end">${v} °C</text>`;
+  }
+  for(let h=0;h<=24;h+=2)
+    g+=`<line x1="${X(h*60)}" x2="${X(h*60)}" y1="${M.t}" y2="${H-M.b}" stroke="var(--grid)" stroke-width="${h%6===0?1.4:.6}"/><text x="${X(h*60)}" y="${H-M.b+20}" text-anchor="middle">${pad(h)}:00</text>`;
+  const L=pts();
+  if(L.length){
+    let d=`M${X(0)} ${Y(L[L.length-1].v)}`;
+    L.forEach(p=>{d+=`H${X(p.t)}V${Y(p.v)}`});
+    d+=`H${X(1440)}`;
+    g+=`<path d="${d}V${Y(TMIN)}H${X(0)}Z" fill="url(#gf)" opacity="${S.off?.35:1}"/><path d="${d}" fill="none" stroke="url(#g)" stroke-width="3" stroke-linejoin="round" opacity="${S.off?.35:1}"/>`;
+    L.forEach(p=>{g+=`<circle cx="${X(p.t)}" cy="${Y(p.v)}" r="7" fill="var(--panel)" style="stroke:${colr(p.v)};stroke-width:3;cursor:pointer"><title>${fmt(p.t)} – ${fv(p.v)}</title></circle>`});
+  }else g+=`<text x="${W/2}" y="${H/2}" text-anchor="middle" style="font-size:15px">Erre a napra még nincs séma – kattints jobb gombbal a grafikonra pont felvételéhez.</text>`;
+  const al=T().alarm;
+  if(al&&al.k===edit)g+=`<line x1="${X(al.t)}" x2="${X(al.t)}" y1="${M.t}" y2="${H-M.b}" stroke="#e03131" stroke-width="2"/><text x="${X(al.t)}" y="${M.t+16}" text-anchor="middle" style="fill:#e03131;font-size:18px">⚠</text>`;
+  const c=current();
+  if(c.k===edit)g+=`<line x1="${X(c.m)}" x2="${X(c.m)}" y1="${M.t}" y2="${H-M.b}" stroke="var(--muted)" stroke-dasharray="5 4"/>`;
+  $("svg").innerHTML=g;
+  $("chips").innerHTML=L.map(p=>`<button class="chip" data-t="${p.t}" style="border-left-color:${colr(p.v)}">${fmt(p.t)} · ${fv(p.v)}</button>`).join("");
+}
+function renderCal(){
+  const{y,m}=view,off=(new Date(y,m,1).getDay()+6)%7,dim=new Date(y,m+1,0).getDate(),rows=Math.ceil((off+dim)/7);
+  let h="";
+  ["","H","K","Sze","Cs","P","Szo","V"].forEach(x=>h+=`<span class="wd">${x}</span>`);
+  for(let r=0;r<rows;r++){
+    const ds=[];
+    for(let c=0;c<7;c++){const n=1-off+r*7+c;if(n>=1&&n<=dim)ds.push(dk(new Date(y,m,n)))}
+    h+=`<button class="wn" data-w="${ds.join(",")}" title="Egész hét kijelölése">${wk(new Date(y,m,1-off+r*7))}</button>`;
+    for(let c=0;c<7;c++){
+      const n=1-off+r*7+c;
+      if(n<1||n>dim){h+="<span></span>";continue}
+      const k=dk(new Date(y,m,n)),cl=["cd"];
+      if(pts(k).length)cl.push("set");if(sel.has(k))cl.push("sel");if(k===edit)cl.push("ed");if(k===today)cl.push("td");
+      h+=`<button class="${cl.join(" ")}" data-d="${k}">${n}</button>`;
+    }
+  }
+  $("cal").innerHTML=h;
+  $("mt2").textContent=new Date(y,m,1).toLocaleDateString("hu-HU",{year:"numeric",month:"long"});
+}
+function renderAll(){
+  $("th").innerHTML=!S.thermos.length?"<option>Nincs hőmérő – párosíts</option>":S.thermos.map(t=>`<option value="${t.id}"${t.id===T().id?" selected":""}>${esc(t.name)}</option>`).join("");
+  renderCal();renderChart();renderInfo();$("layout").classList.toggle("closed",!S.open);
+}
+
+/* naptár */
+const range=(a,z)=>{const r=[];let k=a;for(let i=0;i<400&&k<=z;i++){r.push(k);k=addD(k,1)}return r};
+$("cal").onclick=e=>{
+  const b=e.target.closest("button");if(!b)return;
+  const add=e.ctrlKey||e.metaKey||multi;
+  if(b.dataset.w!==undefined){
+    const ds=b.dataset.w.split(",").filter(Boolean);if(!ds.length)return;
+    if(add||e.shiftKey)ds.forEach(d=>sel.add(d));else sel=new Set(ds);
+    edit=anchor=ds[0];
+  }else if(b.dataset.d){
+    const d=b.dataset.d;
+    if(e.shiftKey&&anchor){const[a,z]=[anchor,d].sort();sel=new Set(range(a,z))}
+    else if(add){sel.has(d)&&sel.size>1?sel.delete(d):sel.add(d);anchor=d}
+    else{sel=new Set([d]);anchor=d}
+    edit=d;
+  }else return;
+  note("");renderAll();
+};
+const nav=n=>{const d=new Date(view.y,view.m+n,1);view={y:d.getFullYear(),m:d.getMonth()};renderCal()};
+$("pv").onclick=()=>nav(-1);$("nx").onclick=()=>nav(1);
+$("today").onclick=()=>{view={y:new Date().getFullYear(),m:new Date().getMonth()};edit=anchor=today;sel=new Set([today]);renderAll()};
+$("multi").onchange=e=>{multi=e.target.checked};
+$("mon").onclick=()=>{const dim=new Date(view.y,view.m+1,0).getDate();sel=new Set();for(let n=1;n<=dim;n++)sel.add(dk(new Date(view.y,view.m,n)));if(!sel.has(edit))edit=anchor=dk(new Date(view.y,view.m,1));note(sel.size+" nap kijelölve.");renderAll()};
+$("apply").onclick=()=>{
+  const src=pts(edit);if(!src.length)return note("A szerkesztett napon még nincs pont.");
+  let n=0;sel.forEach(d=>{if(d!==edit){D()[d]=src.map(p=>({...p}));n++}});
+  save();renderAll();note(n?`Átmásolva ${n} napra.`:"Nincs másik kijelölt nap.");
+};
+$("clr").onclick=()=>{
+  if(!clrArm){clrArm=true;$("clr").textContent="Biztos? Kattints még egyszer";setTimeout(()=>{clrArm=false;$("clr").textContent="Kijelöltek sémájának törlése"},3000);return}
+  clrArm=false;$("clr").textContent="Kijelöltek sémájának törlése";
+  sel.forEach(d=>delete D()[d]);save();renderAll();note("A kijelölt napok sémája törölve.");
+};
+$("th").onchange=e=>{S.cur=e.target.value;save();note("");renderAll()};
+$("tog").onclick=()=>{S.open=!S.open;save();renderAll()};
+$("all").onclick=()=>{S.off=!S.off;save();renderAll()};
+
+/* pont szerkesztő ablak */
+function openDlg(o,t,v){
+  const dlg=$("dlg");if(dlg.open)return;
+  editing=o;if(o){t=o.t;v=o.v}
+  $("dt").textContent=o?"Pont módosítása":"Új pont";
+  $("hh").value=t/60|0;$("mm").value=t%60;$("tt").value=v;
+  $("del").style.display=o?"":"none";$("err").textContent="";
+  dlg.showModal();$("hh").focus();$("hh").select();
+}
+$("ok").onclick=()=>{
+  if($("hh").value===""||$("mm").value===""||$("tt").value==="")return $("err").textContent="Tölts ki minden mezőt.";
+  const h=Number($("hh").value),m=Number($("mm").value),v=Number($("tt").value);
+  if(!Number.isInteger(h)||h<0||h>23||!Number.isInteger(m)||m<0||m>59)return $("err").textContent="Az idő 00:00 és 23:59 között lehet.";
+  if(v<TMIN||v>TMAX)return $("err").textContent=`A hőfok ${TMIN} és ${TMAX} °C között lehet.`;
+  const t=h*60+m;
+  if(pts().some(p=>p!==editing&&p.t===t))return $("err").textContent="Ezen az időponton már van pont.";
+  if(editing){editing.t=t;editing.v=v}else(D()[edit]=D()[edit]||[]).push({t,v});
+  save();$("dlg").close();renderAll();
+};
+$("del").onclick=()=>{D()[edit]=pts().filter(p=>p!==editing);tidy(edit);save();$("dlg").close();renderAll()};
+$("cancel").onclick=()=>$("dlg").close();
+$("dlg").addEventListener("keydown",e=>{if(e.key==="Enter"&&e.target.tagName==="INPUT")$("ok").click()});
+
+/* grafikon: jobb klikk / hosszú nyomás */
+const svg=$("svg");
+function hit(cx,cy){
+  const p=svg.createSVGPoint();p.x=cx;p.y=cy;
+  const q=p.matrixTransform(svg.getScreenCTM().inverse());
+  let best=null,bd=18;
+  pts().forEach(o=>{const d=Math.hypot(X(o.t)-q.x,Y(o.v)-q.y);if(d<bd){bd=d;best=o}});
+  if(best)return openDlg(best);
+  if(q.x<M.l||q.x>W-M.r||q.y<M.t||q.y>H-M.b)return;
+  const t=Math.round((q.x-M.l)/(W-M.l-M.r)*1440);
+  const v=Math.round((TMAX-(q.y-M.t)/(H-M.t-M.b)*(TMAX-TMIN))*2)/2;
+  openDlg(null,Math.min(1439,Math.max(0,t)),Math.min(TMAX,Math.max(TMIN,v)));
+}
+svg.addEventListener("contextmenu",e=>{e.preventDefault();hit(e.clientX,e.clientY)});
+let lp;
+svg.addEventListener("touchstart",e=>{const t=e.touches[0];lp=setTimeout(()=>hit(t.clientX,t.clientY),600)},{passive:true});
+["touchend","touchmove","touchcancel"].forEach(n=>svg.addEventListener(n,()=>clearTimeout(lp),{passive:true}));
+$("chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;openDlg(pts().find(p=>p.t===Number(b.dataset.t)))};
+
+/* hőmérő - konnektor párosítás */
+/* Minta lista: a Home Assistant bekötése után ide a HA-ban megjelenő valódi eszközök kerülnek. */
+const HA={all:[
+ {id:"sensor.nappali_temperature",name:"Nappali hőmérő (SNZB-02P)",cls:"temperature"},
+ {id:"sensor.halo_temperature",name:"Háló hőmérő (SNZB-02)",cls:"temperature"},
+ {id:"sensor.gyerekszoba_temperature",name:"Gyerekszoba hőmérő (SNZB-02)",cls:"temperature"},
+ {id:"sensor.nappali_humidity",name:"Nappali páratartalom",cls:"humidity"},
+ {id:"sensor.szerver_cpu_temperature",name:"Szerver CPU hőmérséklet",cls:"temperature"},
+ {id:"switch.nappali_konnektor",name:"Nappali konnektor (S60ZBTPF)"},
+ {id:"switch.halo_konnektor",name:"Háló konnektor (S60ZBTPF)"},
+ {id:"switch.gyerekszoba_konnektor",name:"Gyerekszoba konnektor (S60ZBTPF)"},
+ {id:"switch.kerti_vilagitas",name:"Kerti világítás"},
+ {id:"light.nappali_lampa",name:"Nappali lámpa"}]};
+const autoRole=e=>e.id.startsWith("switch.")?"p":e.cls==="temperature"?"s":"";
+const roleOf=e=>S.roles&&e.id in S.roles?S.roles[e.id]:autoRole(e);
+const hSens=()=>HA.all.filter(e=>roleOf(e)==="s"),hPlug=()=>HA.all.filter(e=>roleOf(e)==="p");
+const mg=$("mdlg"),pg=$("pdlg");let pTarget=null,delArm=null;
+const usedBy=(k,ex)=>new Set(S.thermos.filter(t=>t.id!==ex&&t[k]).map(t=>t[k].id));
+function renderPrt(){
+  const t=T(),p=P();
+  $("pn2").textContent=t.name;
+  $("pr").innerHTML=`<label class="pr">Túlmelegedési határ (°C a célhőfok fölött)<input id="p1" type="number" min="0.5" max="10" step="0.5" value="${p.max}"></label>`+
+   `<label class="pr">Ennyi ideig tartva (perc)<input id="p2" type="number" min="1" max="240" value="${p.min}"></label>`+
+   `<label class="pr">Szenzor adatkimaradás (perc)<input id="p3" type="number" min="5" max="600" value="${p.stale}"></label>`+
+   `<button id="tst">${t.alarm?"Figyelmeztetés elhárítása":"Figyelmeztetés kipróbálása"}</button><p class="hint">Éles működés a Home Assistant bekötése után; addig csak a beállítás és a jelzés látható.</p>`;
+}
+function renderMgr(){
+  const dt=t=>t.sensor?esc(t.sensor.name):"—",dp=t=>t.plug?esc(t.plug.name):"—";
+  $("tiles").className="";
+  $("tiles").innerHTML=(S.thermos.length?`<div class="lrow lh"><span>Név</span><span>Hőmérő</span><span>Konnektor</span><span></span></div>`:"")+S.thermos.map(t=>{
+    const free=!t.sensor&&!t.plug;
+    return `<div class="lrow" data-id="${t.id}"><input class="tn" value="${esc(t.name)}" aria-label="Név"><span>${free?"nincs párosítva":dt(t)}</span><span>${free?"":dp(t)}</span><span class="mr" style="margin:0">${free?`<button data-pair="${t.id}">+ Párosít</button>`:`<button data-unp="${t.id}">Felbontás</button>`}<button data-del="${t.id}">Törlés</button></span></div>`}).join("")+
+    `<button class="plus-l" data-pair="">+ Új párosítás</button>`;
+  renderPrt();
+}
+function openPick(id){
+  pTarget=id||null;const t=id&&S.thermos.find(x=>x.id===id);
+  const us=usedBy("sensor",id),up=usedBy("plug",id);
+  const opt=(a,u)=>a.map(x=>`<option value="${x.id}"${u.has(x.id)?" disabled":""}>${esc(x.name)}${u.has(x.id)?" (már használatban)":""}</option>`).join("");
+  $("pt2").textContent=t?"Párosítás – "+t.name:"Új párosítás";
+  $("pnote").textContent="Minta lista – a Home Assistant bekötése után itt a HA-ban megjelenő hőmérők és konnektorok szerepelnek.";
+  $("pname").value=t?t.name:"";
+  $("psel").innerHTML=opt(hSens(),us);$("pplg").innerHTML=opt(hPlug(),up);
+  $("perr").textContent="";pg.showModal();
+}
+$("pok").onclick=()=>{
+  const a=$("psel"),b=$("pplg"),s0=hSens().find(x=>x.id===a.value),p0=hPlug().find(x=>x.id===b.value);
+  if(!s0||!p0||a.selectedOptions[0].disabled||b.selectedOptions[0].disabled)return $("perr").textContent="Válassz egy szabad hőmérőt és egy szabad konnektort.";
+  const name=$("pname").value.trim()||s0.name.replace(/ \(.*\)/,"");
+  if(pTarget){const t=S.thermos.find(x=>x.id===pTarget);t.sensor=s0;t.plug=p0;t.name=name}
+  else{const t=newT(uid(),name);t.sensor=s0;t.plug=p0;if(!S.thermos.length){t.map=S.draft.map;S.draft.map={}}S.thermos.push(t);S.cur=t.id}
+  save();pg.close();renderMgr();renderAll();
+};
+$("pcancel").onclick=()=>pg.close();
+mg.addEventListener("input",e=>{
+  if(e.target.className!=="tn")return;
+  S.thermos.find(x=>x.id===e.target.closest(".tile,.lrow").dataset.id).name=e.target.value;save();
+});
+mg.addEventListener("change",e=>{
+  const k={p1:"max",p2:"min",p3:"stale"}[e.target.id];if(!k)return;
+  const v=Number(e.target.value);if(v>0)P()[k]=v;save();renderPrt();
+});
+mg.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.id==="mclose")return mg.close();
+  if(b.id==="ents")return openEnt();
+  if(b.dataset.pair!==undefined)return openPick(b.dataset.pair);
+  if(b.dataset.unp){const t=S.thermos.find(x=>x.id===b.dataset.unp);t.sensor=t.plug=null;save();renderMgr();return renderAll()}
+  if(b.dataset.del){
+    const id=b.dataset.del;
+    if(delArm!==id){delArm=id;b.textContent="Biztos?";setTimeout(()=>{delArm=null;if(b.isConnected)b.textContent="Törlés"},3000);return}
+    delArm=null;S.thermos=S.thermos.filter(x=>x.id!==id);if(S.cur===id)S.cur="";save();renderMgr();return renderAll();
+  }
+  if(b.id==="tst"){const t=T();if(t.alarm)delete t.alarm;else{const n=new Date();t.alarm={k:dk(n),t:n.getHours()*60+n.getMinutes(),msg:"Teszt: a szoba hőmérséklete a megengedett fölött van, a konnektor leállítva"}}save();renderPrt();return renderAll()}
+});
+mg.addEventListener("close",renderAll);
+$("mng").onclick=()=>{renderMgr();mg.showModal()};
+
+/* választható eszközök */
+function renderEnt(){
+  const q=$("eq").value.trim().toLowerCase(),f=$("ef").value;
+  $("el").innerHTML=HA.all.filter(e=>{const r=roleOf(e);return(!q||(e.name+e.id).toLowerCase().includes(q))&&(!f||(f==="n"?!r:r===f))}).map(e=>{const r=roleOf(e);
+    return `<div class="lrow" style="grid-template-columns:1fr 120px"><span>${esc(e.name)}<br><small style="color:var(--muted)">${esc(e.id)}</small></span><select data-e="${esc(e.id)}"><option value="">Nem látható</option><option value="s"${r==="s"?" selected":""}>Hőmérő</option><option value="p"${r==="p"?" selected":""}>Konnektor</option></select></div>`}).join("")||`<p class="hint">Nincs találat.</p>`;
+}
+function openEnt(){$("eq").value="";$("ef").value="";renderEnt();$("edlg").showModal()}
+$("eq").oninput=renderEnt;$("ef").onchange=renderEnt;
+$("el").onchange=e=>{const id=e.target.dataset.e;if(!id)return;(S.roles=S.roles||{})[id]=e.target.value;save()};
+$("erst").onclick=()=>{S.roles={};save();renderEnt()};
+$("eok").onclick=()=>$("edlg").close();
+
+/* nappali / esti színvilág */
+const applyTheme=()=>{document.documentElement.setAttribute("data-theme",S.theme==="dark"?"dark":"light");$("thm").textContent=S.theme==="dark"?"☀ Nappali":"🌙 Esti"};
+$("thm").onclick=()=>{S.theme=S.theme==="dark"?"light":"dark";save();applyTheme()};
+applyTheme();
+
+renderAll();
+setInterval(()=>{renderInfo();renderChart()},30000);
+
+/* Home Assistant kapcsolat */
+function applyAlarms(r){
+  ST=r.status||{};const al=r.alarms||{};
+  S.thermos.forEach(t=>{if(al[t.id])t.alarm=al[t.id];else delete t.alarm});
+}
+async function haPoll(){
+  try{const r=await bridge("ws",{type:"futes_utemezo/get"});applyAlarms(r);if(r.data&&typeof r.data.off==="boolean"&&!saveT)S.off=r.data.off;renderAll()}catch(e){}
+}
+async function haInit(){
+  for(let i=0;i<10;i++){
+    try{
+      HA.all=await bridge("entities");
+      const r=await bridge("ws",{type:"futes_utemezo/get"});
+      if(r.data&&Array.isArray(r.data.thermos)){
+        S.thermos=r.data.thermos;S.off=!!r.data.off;S.roles=r.data.roles||{};S.draft=r.data.draft||S.draft;
+        if(!S.thermos.some(t=>t.id===S.cur))S.cur="";
+        loaded=true;
+      }else{loaded=true;if(S.thermos.length||Object.keys(S.draft.map||{}).length)await haSave()}
+      applyAlarms(r);renderAll();note("Csatlakozva a Home Assistanthoz.");
+      setInterval(haPoll,30000);return;
+    }catch(e){await new Promise(r=>setTimeout(r,800))}
+  }
+  note("Nem sikerült csatlakozni a Home Assistanthoz – az adatok csak ebben a böngészőben vannak.");
+}
+if(inHA)haInit();
+</script>
+</body>
+</html>
