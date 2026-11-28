@@ -117,7 +117,7 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
     <div class="card">
       <div class="ct" id="ct"></div>
       <div class="alm" id="alm"></div>
-      <p class="hint">Jobb gomb (érintőn hosszú nyomás) a grafikonon: új pont / módosítás / törlés. Színek: <span style="color:var(--cold)">■ 20 °C alatt</span> <span style="color:var(--mid)">■ 20–22 °C</span> <span style="color:var(--hot)">■ 22 °C felett</span></p>
+      <p class="hint">Jobb gomb (érintőn hosszú nyomás) a grafikonon: új pont / módosítás / törlés. Színek: <span style="color:var(--cold)">■ 20 °C alatt</span> <span style="color:var(--mid)">■ 20–22 °C</span> <span style="color:var(--hot)">■ 22 °C felett</span> <span style="color:var(--text)">▬ mért hőmérséklet</span></p>
       <svg id="svg" viewBox="0 0 960 330" role="img" aria-label="Napi hőmérséklet-ütemezés"></svg>
       <div class="chips" id="chips"></div>
     </div>
@@ -191,7 +191,7 @@ const T=()=>S.thermos.find(t=>t.id===S.cur)||S.thermos[0]||S.draft;
 const D=()=>T().map;
 /* Home Assistant híd (csak ha az oldal a HA panelben fut) */
 const inHA=window.parent!==window;
-let ST={},loaded=false,saveT=null,_rid=0;const _pend={};
+let ST={},loaded=false,saveT=null,_rid=0,HIST={k:"",id:"-",pts:[]};const _pend={};
 window.addEventListener("message",e=>{const m=e.data;if(e.origin!==location.origin||!m||!m.futes||!_pend[m.id])return;const p=_pend[m.id];delete _pend[m.id];m.ok?p.res(m.result):p.rej(new Error(m.error))});
 const bridge=(cmd,payload)=>new Promise((res,rej)=>{const id=++_rid;_pend[id]={res,rej};parent.postMessage({futes:1,id,cmd,payload},location.origin);setTimeout(()=>{if(_pend[id]){delete _pend[id];rej(new Error("időtúllépés"))}},8000)});
 async function haSave(){
@@ -257,6 +257,13 @@ function renderChart(){
     g+=`<path d="${d}V${Y(TMIN)}H${X(0)}Z" fill="url(#gf)" opacity="${S.off?.35:1}"/><path d="${d}" fill="none" stroke="url(#g)" stroke-width="3" stroke-linejoin="round" opacity="${S.off?.35:1}"/>`;
     L.forEach(p=>{g+=`<circle cx="${X(p.t)}" cy="${Y(p.v)}" r="7" fill="var(--panel)" style="stroke:${colr(p.v)};stroke-width:3;cursor:pointer"><title>${fmt(p.t)} – ${fv(p.v)}</title></circle>`});
   }else g+=`<text x="${W/2}" y="${H/2}" text-anchor="middle" style="font-size:15px">Erre a napra még nincs séma – kattints jobb gombbal a grafikonra pont felvételéhez.</text>`;
+  const hp=HIST.k===edit&&HIST.id===((T().sensor||{}).id||"")?HIST.pts:[];
+  if(hp.length){
+    const yy=v=>Y(Math.min(TMAX,Math.max(TMIN,v)));
+    g+=`<path d="${hp.map((p,i)=>(i?"L":"M")+X(p.m)+" "+yy(p.v)).join("")}" fill="none" style="stroke:var(--text)" stroke-width="2" stroke-linejoin="round" opacity=".85"/>`;
+    const lp=hp[hp.length-1];
+    g+=`<circle cx="${X(lp.m)}" cy="${yy(lp.v)}" r="4" style="fill:var(--text)"/><text x="${X(lp.m)}" y="${yy(lp.v)-9}" text-anchor="${X(lp.m)>W-70?"end":"middle"}" style="fill:var(--text);font-size:12px;font-weight:600">${fv(lp.v)}</text>`;
+  }
   const al=T().alarm;
   if(al&&al.k===edit)g+=`<line x1="${X(al.t)}" x2="${X(al.t)}" y1="${M.t}" y2="${H-M.b}" stroke="#e03131" stroke-width="2"/><text x="${X(al.t)}" y="${M.t+16}" text-anchor="middle" style="fill:#e03131;font-size:18px">⚠</text>`;
   const c=current();
@@ -284,6 +291,7 @@ function renderCal(){
   $("mt2").textContent=new Date(y,m,1).toLocaleDateString("hu-HU",{year:"numeric",month:"long"});
 }
 function renderAll(){
+  if(HIST.k!==edit||HIST.id!==((T().sensor||{}).id||""))loadHist();
   $("th").innerHTML=!S.thermos.length?"<option>Nincs hőmérő – párosíts</option>":S.thermos.map(t=>`<option value="${t.id}"${t.id===T().id?" selected":""}>${esc(t.name)}</option>`).join("");
   renderCal();renderChart();renderInfo();$("layout").classList.toggle("closed",!S.open);
 }
@@ -466,6 +474,26 @@ renderAll();
 setInterval(()=>{renderInfo();renderChart()},30000);
 
 /* Home Assistant kapcsolat */
+/* mért hőmérséklet a HA előzményeiből */
+async function loadHist(){
+  const sid=(T().sensor||{}).id||"";
+  if(!sid){HIST={k:edit,id:"",pts:[]};return}
+  if(!inHA||!loaded)return;
+  const kk=edit,a=pd(kk),b=new Date(a);b.setDate(b.getDate()+1);
+  const end=new Date()<b?new Date():b;
+  HIST={k:kk,id:sid,pts:[]};
+  if(end<=a)return;
+  try{
+    const r=await bridge("ws",{type:"history/history_during_period",start_time:a.toISOString(),end_time:end.toISOString(),entity_ids:[sid],include_start_time_state:true,significant_changes_only:false,minimal_response:true,no_attributes:true});
+    const pts=[];
+    ((r&&r[sid])||[]).forEach(p=>{
+      const v=parseFloat(p.s);if(isNaN(v))return;
+      let ts=p.lu!=null?p.lu:p.lc;ts=typeof ts==="number"?ts*1000:Date.parse(ts);
+      const m=Math.max(0,(ts-a.getTime())/60000);if(m<=1440)pts.push({m,v});
+    });
+    if(HIST.k===kk&&HIST.id===sid){HIST.pts=pts;renderChart()}
+  }catch(e){}
+}
 function applyAlarms(r){
   ST=r.status||{};const al=r.alarms||{};
   S.thermos.forEach(t=>{if(al[t.id])t.alarm=al[t.id];else delete t.alarm});
@@ -490,6 +518,7 @@ async function haInit(){
   note("Nem sikerült csatlakozni a Home Assistanthoz – az adatok csak ebben a böngészőben vannak.");
 }
 if(inHA)haInit();
+setInterval(()=>{if(inHA&&loaded&&edit===dk(new Date())){HIST.k="";loadHist()}},60000);
 </script>
 </body>
 </html>
