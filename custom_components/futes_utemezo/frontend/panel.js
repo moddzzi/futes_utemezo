@@ -4,8 +4,8 @@ class FutesPanel extends HTMLElement {
     if (this._f) return;
     this.style.cssText = "display:block;height:100%;";
     const f = document.createElement("iframe");
-    const v = new URL(import.meta.url).searchParams.get("v") || Date.now();
-    f.src = "/futes_utemezo_static/index.html?v=" + v;
+    const q = new URL(import.meta.url).searchParams;
+    f.src = "/futes_utemezo_static/index.html?v=" + (q.get("v") || Date.now()) + "&r=" + (q.get("r") || "");
     f.style.cssText = "border:0;width:100%;height:100%;display:block;";
     this.appendChild(f);
     this._f = f;

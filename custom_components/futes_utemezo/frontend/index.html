@@ -87,6 +87,8 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
 @media(max-width:560px){.lrow{grid-template-columns:1fr 1fr}}
 .side button{box-sizing:border-box;max-width:100%}
 #mng,#mon,#apply,#clr{text-align:left;padding-left:14px}
+.side .cal .cd.out{opacity:.45}
+.side .cal .cd.out.ed{opacity:.8}
 </style>
 </head>
 <body>
@@ -94,7 +96,7 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
   <button id="tog" title="Menü elrejtése / megjelenítése" aria-label="Menü">☰</button>
   <h1>Fűtés ütemező</h1>
   <div class="info" id="info"></div>
-  <b style="font-size:15px;letter-spacing:.3px">moddzzi</b>
+  <b style="font-size:15px;letter-spacing:.3px">moddzzi</b><span id="ver" style="font-size:12px;opacity:.85;margin-left:-8px"></span>
   <button id="thm" title="Nappali / esti színvilág"></button>
   <button id="all" title="Minden párosított konnektor / fűtés egyszerre"></button>
 </header>
@@ -191,6 +193,14 @@ if(!S.draft)S.draft=newT("draft","Nincs hőmérő");
 const T=()=>S.thermos.find(t=>t.id===S.cur)||S.thermos[0]||S.draft;
 const D=()=>T().map;
 /* Home Assistant híd (csak ha az oldal a HA panelben fut) */
+const FRONT="0.2.0",HAV=new URLSearchParams(location.search).get("r")||"";
+function renderVer(){
+  const e=$("ver");if(!e)return;
+  const bad=HAV&&HAV!==FRONT;
+  e.textContent="v"+FRONT+(bad?" ≠ HA "+HAV:"");
+  e.title="Felület: "+FRONT+" · háttérprogram: "+(HAV||"ismeretlen");
+  e.style.color=bad?"#ff8787":"";
+}
 const inHA=window.parent!==window;
 let ST={},loaded=false,saveT=null,_rid=0,HIST={k:"",id:"-",pts:[]};const _pend={};
 window.addEventListener("message",e=>{const m=e.data;if(e.origin!==location.origin||!m||!m.futes||!_pend[m.id])return;const p=_pend[m.id];delete _pend[m.id];m.ok?p.res(m.result):p.rej(new Error(m.error))});
@@ -278,20 +288,20 @@ function renderCal(){
   ["","H","K","Sze","Cs","P","Szo","V"].forEach(x=>h+=`<span class="wd">${x}</span>`);
   for(let r=0;r<rows;r++){
     const ds=[];
-    for(let c=0;c<7;c++){const n=1-off+r*7+c;if(n>=1&&n<=dim)ds.push(dk(new Date(y,m,n)))}
+    for(let c=0;c<7;c++)ds.push(dk(new Date(y,m,1-off+r*7+c)));
     h+=`<button class="wn" data-w="${ds.join(",")}" title="Egész hét kijelölése">${wk(new Date(y,m,1-off+r*7))}</button>`;
     for(let c=0;c<7;c++){
-      const n=1-off+r*7+c;
-      if(n<1||n>dim){h+="<span></span>";continue}
-      const k=dk(new Date(y,m,n)),cl=["cd"];
+      const n=1-off+r*7+c,dd=new Date(y,m,n),k=dk(dd),cl=["cd"];
+      if(n<1||n>dim)cl.push("out");
       if(pts(k).length)cl.push("set");if(sel.has(k))cl.push("sel");if(k===edit)cl.push("ed");if(k===today)cl.push("td");
-      h+=`<button class="${cl.join(" ")}" data-d="${k}">${n}</button>`;
+      h+=`<button class="${cl.join(" ")}" data-d="${k}" title="${lbl(k)}">${dd.getDate()}</button>`;
     }
   }
   $("cal").innerHTML=h;
   $("mt2").textContent=new Date(y,m,1).toLocaleDateString("hu-HU",{year:"numeric",month:"long"});
 }
 function renderAll(){
+  renderVer();
   if(HIST.k!==edit||HIST.id!==((T().sensor||{}).id||""))loadHist();
   $("th").innerHTML=!S.thermos.length?"<option>Nincs hőmérő – párosíts</option>":S.thermos.map(t=>`<option value="${t.id}"${t.id===T().id?" selected":""}>${esc(t.name)}</option>`).join("");
   renderCal();renderChart();renderInfo();$("layout").classList.toggle("closed",!S.open);

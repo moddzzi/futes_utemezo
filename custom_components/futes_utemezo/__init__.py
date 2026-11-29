@@ -1,6 +1,7 @@
 """Fűtés ütemező – naptáras séma, hőmérő–konnektor párosítás, védelem."""
 from __future__ import annotations
 
+import json
 import logging
 from datetime import timedelta
 from pathlib import Path
@@ -86,14 +87,23 @@ class Controller:
     def live(self) -> dict:
         """Állapot a pillanatnyi mért értékekkel és konnektor-állapottal."""
         out = {}
-        for tid, s in self.status.items():
-            ps = self.hass.states.get(s.get("plug"))
-            ss = self.hass.states.get(s.get("sens"))
+        now = dt_util.now()
+        for t in self.data.get("thermos", []):
+            tid = t.get("id")
+            plug = (t.get("plug") or {}).get("id")
+            sens = (t.get("sensor") or {}).get("id")
+            if not (tid and plug and sens):
+                continue
+            ps = self.hass.states.get(plug)
+            ss = self.hass.states.get(sens)
             try:
                 temp = float(ss.state) if ss is not None and ss.state not in ("unknown", "unavailable", "") else None
             except ValueError:
                 temp = None
-            out[tid] = {**s, "temp": temp, "on": bool(ps and ps.state == "on")}
+            out[tid] = {
+                "temp": temp, "target": self._target(t, now), "plug": plug, "sens": sens,
+                "on": bool(ps and ps.state == "on"), "alarm": tid in self.alarms,
+            }
         return out
 
     async def tick(self, _now=None, force: bool = False) -> None:
@@ -202,16 +212,18 @@ async def ws_set(hass, connection, msg):
     connection.send_result(msg["id"], {"ok": True})
 
 
-def _ver() -> str:
-    base = Path(__file__).parent / "frontend"
-    return str(int(max(p.stat().st_mtime for p in base.iterdir())))
+def _ver() -> tuple[str, str]:
+    base = Path(__file__).parent
+    mt = str(int(max(p.stat().st_mtime for p in (base / "frontend").iterdir())))
+    ver = json.loads((base / "manifest.json").read_text(encoding="utf-8")).get("version", "?")
+    return mt, ver
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     c = Controller(hass)
     await c.async_load()
     hass.data[DOMAIN] = c
-    ver = await hass.async_add_executor_job(_ver)
+    mt, ver = await hass.async_add_executor_job(_ver)
     if not hass.data.get(f"{DOMAIN}_static"):
         await hass.http.async_register_static_paths(
             [StaticPathConfig(URL, str(Path(__file__).parent / "frontend"), False)]
@@ -226,7 +238,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         webcomponent_name="futes-panel",
         sidebar_title="Fűtés",
         sidebar_icon="mdi:radiator",
-        module_url=f"{URL}/panel.js?v={ver}",
+        module_url=f"{URL}/panel.js?v={mt}&r={ver}",
         embed_iframe=False,
         require_admin=False,
     )
