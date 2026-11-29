@@ -89,6 +89,18 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
 #mng,#mon,#apply,#clr{text-align:left;padding-left:14px}
 .side .cal .cd.out{opacity:.45}
 .side .cal .cd.out.ed{opacity:.8}
+@media(max-width:700px){
+ header{gap:6px 10px;padding:6px 10px}
+ header h1{font-size:15px;white-space:nowrap}
+ header>b{font-size:13px!important}
+ .info{order:9;flex:1 0 100%;font-size:11.5px;gap:1px 12px}
+ #all{margin-left:auto;font-size:12px;padding:4px 9px}
+ #thm{padding:4px 9px;font-size:13px}
+ main{padding:8px}
+ .card{padding:8px}
+ svg{max-height:none}
+ .chip{font-size:12px;padding:2px 8px}
+}
 </style>
 </head>
 <body>
@@ -170,7 +182,7 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
 </dialog>
 
 <script>
-const KEY="nobo-sched-v2",TMIN=5,TMAX=30,W=960,H=330,M={l:54,r:18,t:14,b:34};
+const KEY="nobo-sched-v2",TMIN=5,TMAX=30,M={l:54,r:18,t:14,b:34};let W=960,H=330;
 const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,"0"),fmt=t=>pad(t/60|0)+":"+pad(t%60),fv=v=>String(v).replace(".",",")+" °C";
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -193,7 +205,7 @@ if(!S.draft)S.draft=newT("draft","Nincs hőmérő");
 const T=()=>S.thermos.find(t=>t.id===S.cur)||S.thermos[0]||S.draft;
 const D=()=>T().map;
 /* Home Assistant híd (csak ha az oldal a HA panelben fut) */
-const FRONT="0.2.0",HAV=new URLSearchParams(location.search).get("r")||"";
+const FRONT="0.2.1",HAV=new URLSearchParams(location.search).get("r")||"";
 function renderVer(){
   const e=$("ver");if(!e)return;
   const bad=HAV&&HAV!==FRONT;
@@ -202,6 +214,7 @@ function renderVer(){
   e.style.color=bad?"#ff8787":"";
 }
 const inHA=window.parent!==window;
+if(window.innerWidth<=700)S.open=false;
 let ST={},loaded=false,saveT=null,_rid=0,HIST={k:"",id:"-",pts:[]};const _pend={};
 window.addEventListener("message",e=>{const m=e.data;if(e.origin!==location.origin||!m||!m.futes||!_pend[m.id])return;const p=_pend[m.id];delete _pend[m.id];m.ok?p.res(m.result):p.rej(new Error(m.error))});
 const bridge=(cmd,payload)=>new Promise((res,rej)=>{const id=++_rid;_pend[id]={res,rej};parent.postMessage({futes:1,id,cmd,payload},location.origin);setTimeout(()=>{if(_pend[id]){delete _pend[id];rej(new Error("időtúllépés"))}},8000)});
@@ -246,10 +259,13 @@ function renderInfo(){
   am.textContent=al?`⚠ ${al.msg} (${lbl(al.k)}, ${fmt(al.t)})`:"";
   $("offb").className="offb"+(S.off?" on":"");
   $("offb").textContent=`Minden fűtés ki van kapcsolva – az ütemezés szünetel (${S.thermos.filter(t=>t.plug).length} párosított konnektor).`;
-  $("all").textContent=S.off?"▶ Fűtés engedélyezése":"⏻ Minden fűtés ki";
+  $("all").textContent=S.off?"Fűtés engedélyezése":"Minden fűtés ki";
   $("all").className=S.off?"on":"";
 }
 function renderChart(){
+  const bw=$("svg").getBoundingClientRect().width,sm=bw>0&&bw<700;
+  if(sm){W=Math.max(300,Math.round(bw));H=Math.round(Math.max(250,W*.8));M.l=40;M.r=12}else{W=960;H=330;M.l=54;M.r=18}
+  $("svg").setAttribute("viewBox",`0 0 ${W} ${H}`);
   const o=v=>(TMAX-v)/(TMAX-TMIN);
   let g="<defs>"+["g","gf"].map((id,i)=>`<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="${Y(TMAX)}" y2="${Y(TMIN)}">`+
     [[0,"hot"],[o(22.05),"hot"],[o(22.05),"mid"],[o(19.95),"mid"],[o(19.95),"cold"],[1,"cold"]].map(([f,c])=>`<stop offset="${f}" style="stop-color:var(--${c})"${i?' stop-opacity=".2"':""}/>`).join("")+"</linearGradient>").join("")+"</defs>";
@@ -259,7 +275,7 @@ function renderChart(){
     if(mj)g+=`<text x="${M.l-8}" y="${Y(v)+4}" text-anchor="end">${v} °C</text>`;
   }
   for(let h=0;h<=24;h+=2)
-    g+=`<line x1="${X(h*60)}" x2="${X(h*60)}" y1="${M.t}" y2="${H-M.b}" stroke="var(--grid)" stroke-width="${h%6===0?1.4:.6}"/><text x="${X(h*60)}" y="${H-M.b+20}" text-anchor="middle">${pad(h)}:00</text>`;
+    g+=`<line x1="${X(h*60)}" x2="${X(h*60)}" y1="${M.t}" y2="${H-M.b}" stroke="var(--grid)" stroke-width="${h%6===0?1.4:.6}"/>${h%(sm?4:2)===0?`<text x="${X(h*60)}" y="${H-M.b+20}" text-anchor="middle">${pad(h)}:00</text>`:""}`;
   const L=pts();
   if(L.length){
     let d=`M${X(0)} ${Y(L[L.length-1].v)}`;
@@ -267,7 +283,7 @@ function renderChart(){
     d+=`H${X(1440)}`;
     g+=`<path d="${d}V${Y(TMIN)}H${X(0)}Z" fill="url(#gf)" opacity="${S.off?.35:1}"/><path d="${d}" fill="none" stroke="url(#g)" stroke-width="2.2" stroke-linejoin="round" opacity="${S.off?.35:1}"/>`;
     L.forEach(p=>{g+=`<circle cx="${X(p.t)}" cy="${Y(p.v)}" r="5" fill="var(--panel)" style="stroke:${colr(p.v)};stroke-width:2.2;cursor:pointer"><title>${fmt(p.t)} – ${fv(p.v)}</title></circle>`});
-  }else g+=`<text x="${W/2}" y="${H/2}" text-anchor="middle" style="font-size:15px">Erre a napra még nincs séma – kattints jobb gombbal a grafikonra pont felvételéhez.</text>`;
+  }else g+=`<text x="${W/2}" y="${H/2}" text-anchor="middle" style="font-size:${sm?13:15}px">${sm?"Nincs séma – nyomd hosszan a grafikont":"Erre a napra még nincs séma – kattints jobb gombbal a grafikonra pont felvételéhez."}</text>`;
   const hp=HIST.k===edit&&HIST.id===((T().sensor||{}).id||"")?HIST.pts:[];
   if(hp.length){
     const yy=v=>Y(Math.min(TMAX,Math.max(TMIN,v)));
@@ -323,6 +339,7 @@ $("cal").onclick=e=>{
     else{sel=new Set([d]);anchor=d}
     edit=d;
   }else return;
+  if(window.innerWidth<=700&&!add&&!e.shiftKey)S.open=false;
   note("");renderAll();
 };
 const nav=n=>{const d=new Date(view.y,view.m+n,1);view={y:d.getFullYear(),m:d.getMonth()};renderCal()};
@@ -538,6 +555,7 @@ async function haInit(){
   note("Nem sikerült csatlakozni a Home Assistanthoz – az adatok csak ebben a böngészőben vannak.");
 }
 if(inHA)haInit();
+let _rz;window.addEventListener("resize",()=>{clearTimeout(_rz);_rz=setTimeout(renderChart,150)});
 setInterval(statusPoll,5000);
 setInterval(()=>{if(inHA&&loaded&&edit===dk(new Date())){HIST.k="";loadHist()}},60000);
 </script>
