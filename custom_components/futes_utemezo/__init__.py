@@ -83,7 +83,20 @@ class Controller:
                 "persistent_notification", "dismiss", {"notification_id": f"{DOMAIN}_{tid}"}, blocking=False
             )
 
-    async def tick(self, _now=None) -> None:
+    def live(self) -> dict:
+        """Állapot a pillanatnyi mért értékekkel és konnektor-állapottal."""
+        out = {}
+        for tid, s in self.status.items():
+            ps = self.hass.states.get(s.get("plug"))
+            ss = self.hass.states.get(s.get("sens"))
+            try:
+                temp = float(ss.state) if ss is not None and ss.state not in ("unknown", "unavailable", "") else None
+            except ValueError:
+                temp = None
+            out[tid] = {**s, "temp": temp, "on": bool(ps and ps.state == "on")}
+        return out
+
+    async def tick(self, _now=None, force: bool = False) -> None:
         d = self.data
         now = dt_util.now()
         off = bool(d.get("off"))
@@ -96,7 +109,7 @@ class Controller:
                 continue
             valid.add(tid)
             try:
-                await self._tick_one(t, tid, plug, sens, off, now)
+                await self._tick_one(t, tid, plug, sens, off, now, force)
             except Exception:  # noqa: BLE001
                 _LOGGER.exception("Hiba a(z) %s szabályozásában", t.get("name"))
         for tid in list(self.alarms):
@@ -106,7 +119,7 @@ class Controller:
             if tid not in valid:
                 del self.status[tid]
 
-    async def _tick_one(self, t, tid, plug, sens, off, now):
+    async def _tick_one(self, t, tid, plug, sens, off, now, force=False):
         p = t.get("prot") or {}
         max_over = float(p.get("max", 2))
         over_min = float(p.get("min", 20))
@@ -156,10 +169,10 @@ class Controller:
                         on = False
         await self._alarm(tid, t.get("name", ""), alarm, now)
         if on is not None:
-            await self._switch(plug, on, force=not on)
+            await self._switch(plug, on, force=force or not on)
         ps = self.hass.states.get(plug)
         self.status[tid] = {
-            "temp": temp, "target": target,
+            "temp": temp, "target": target, "plug": plug, "sens": sens,
             "on": bool(ps and ps.state == "on"), "alarm": bool(alarm),
         }
 
@@ -168,7 +181,14 @@ class Controller:
 @websocket_api.async_response
 async def ws_get(hass, connection, msg):
     c = hass.data[DOMAIN]
-    connection.send_result(msg["id"], {"data": c.data or None, "alarms": c.alarms, "status": c.status})
+    connection.send_result(msg["id"], {"data": c.data or None, "alarms": c.alarms, "status": c.live()})
+
+
+@websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/status"})
+@websocket_api.async_response
+async def ws_status(hass, connection, msg):
+    c = hass.data[DOMAIN]
+    connection.send_result(msg["id"], {"alarms": c.alarms, "status": c.live()})
 
 
 @websocket_api.websocket_command({vol.Required("type"): f"{DOMAIN}/set", vol.Required("data"): dict})
@@ -178,20 +198,27 @@ async def ws_set(hass, connection, msg):
     c = hass.data[DOMAIN]
     c.data = msg["data"]
     await c.store.async_save(c.data)
-    await c.tick()
+    await c.tick(force=True)
     connection.send_result(msg["id"], {"ok": True})
+
+
+def _ver() -> str:
+    base = Path(__file__).parent / "frontend"
+    return str(int(max(p.stat().st_mtime for p in base.iterdir())))
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     c = Controller(hass)
     await c.async_load()
     hass.data[DOMAIN] = c
+    ver = await hass.async_add_executor_job(_ver)
     if not hass.data.get(f"{DOMAIN}_static"):
         await hass.http.async_register_static_paths(
             [StaticPathConfig(URL, str(Path(__file__).parent / "frontend"), False)]
         )
         websocket_api.async_register_command(hass, ws_get)
         websocket_api.async_register_command(hass, ws_set)
+        websocket_api.async_register_command(hass, ws_status)
         hass.data[f"{DOMAIN}_static"] = True
     await panel_custom.async_register_panel(
         hass,
@@ -199,7 +226,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         webcomponent_name="futes-panel",
         sidebar_title="Fűtés",
         sidebar_icon="mdi:radiator",
-        module_url=f"{URL}/panel.js",
+        module_url=f"{URL}/panel.js?v={ver}",
         embed_iframe=False,
         require_admin=False,
     )

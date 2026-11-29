@@ -94,6 +94,7 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
   <button id="tog" title="Menü elrejtése / megjelenítése" aria-label="Menü">☰</button>
   <h1>Fűtés ütemező</h1>
   <div class="info" id="info"></div>
+  <b style="font-size:15px;letter-spacing:.3px">moddzzi</b>
   <button id="thm" title="Nappali / esti színvilág"></button>
   <button id="all" title="Minden párosított konnektor / fűtés egyszerre"></button>
 </header>
@@ -197,9 +198,9 @@ const bridge=(cmd,payload)=>new Promise((res,rej)=>{const id=++_rid;_pend[id]={r
 async function haSave(){
   saveT=null;
   const d=JSON.parse(JSON.stringify(S));d.thermos.forEach(t=>delete t.alarm);delete d.theme;delete d.open;
-  try{await bridge("ws",{type:"futes_utemezo/set",data:d})}catch(e){note("Mentés a Home Assistantba nem sikerült: "+e.message)}
+  try{await bridge("ws",{type:"futes_utemezo/set",data:d});statusPoll();setTimeout(statusPoll,2500);setTimeout(statusPoll,6000)}catch(e){note("Mentés a Home Assistantba nem sikerült: "+e.message)}
 }
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(inHA&&loaded){clearTimeout(saveT);saveT=setTimeout(haSave,600)}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(inHA&&loaded){clearTimeout(saveT);saveT=setTimeout(haSave,300)}};
 const today=dk(new Date());
 let edit=today,anchor=today,sel=new Set([today]),multi=false,view={y:new Date().getFullYear(),m:new Date().getMonth()},editing=null,clrArm=false;
 const pts=(k=edit)=>(D()[k]||[]).sort((a,b)=>a.t-b.t);
@@ -254,15 +255,15 @@ function renderChart(){
     let d=`M${X(0)} ${Y(L[L.length-1].v)}`;
     L.forEach(p=>{d+=`H${X(p.t)}V${Y(p.v)}`});
     d+=`H${X(1440)}`;
-    g+=`<path d="${d}V${Y(TMIN)}H${X(0)}Z" fill="url(#gf)" opacity="${S.off?.35:1}"/><path d="${d}" fill="none" stroke="url(#g)" stroke-width="3" stroke-linejoin="round" opacity="${S.off?.35:1}"/>`;
-    L.forEach(p=>{g+=`<circle cx="${X(p.t)}" cy="${Y(p.v)}" r="7" fill="var(--panel)" style="stroke:${colr(p.v)};stroke-width:3;cursor:pointer"><title>${fmt(p.t)} – ${fv(p.v)}</title></circle>`});
+    g+=`<path d="${d}V${Y(TMIN)}H${X(0)}Z" fill="url(#gf)" opacity="${S.off?.35:1}"/><path d="${d}" fill="none" stroke="url(#g)" stroke-width="2.2" stroke-linejoin="round" opacity="${S.off?.35:1}"/>`;
+    L.forEach(p=>{g+=`<circle cx="${X(p.t)}" cy="${Y(p.v)}" r="5" fill="var(--panel)" style="stroke:${colr(p.v)};stroke-width:2.2;cursor:pointer"><title>${fmt(p.t)} – ${fv(p.v)}</title></circle>`});
   }else g+=`<text x="${W/2}" y="${H/2}" text-anchor="middle" style="font-size:15px">Erre a napra még nincs séma – kattints jobb gombbal a grafikonra pont felvételéhez.</text>`;
   const hp=HIST.k===edit&&HIST.id===((T().sensor||{}).id||"")?HIST.pts:[];
   if(hp.length){
     const yy=v=>Y(Math.min(TMAX,Math.max(TMIN,v)));
-    g+=`<path d="${hp.map((p,i)=>(i?"L":"M")+X(p.m)+" "+yy(p.v)).join("")}" fill="none" style="stroke:var(--text)" stroke-width="2" stroke-linejoin="round" opacity=".85"/>`;
+    g+=`<path d="${hp.map((p,i)=>(i?"L":"M")+X(p.m)+" "+yy(p.v)).join("")}" fill="none" style="stroke:var(--text)" stroke-width="1.4" stroke-linejoin="round" opacity=".85"/>`;
     const lp=hp[hp.length-1];
-    g+=`<circle cx="${X(lp.m)}" cy="${yy(lp.v)}" r="4" style="fill:var(--text)"/><text x="${X(lp.m)}" y="${yy(lp.v)-9}" text-anchor="${X(lp.m)>W-70?"end":"middle"}" style="fill:var(--text);font-size:12px;font-weight:600">${fv(lp.v)}</text>`;
+    g+=`<circle cx="${X(lp.m)}" cy="${yy(lp.v)}" r="3" style="fill:var(--text)"/><text x="${X(lp.m)}" y="${yy(lp.v)-9}" text-anchor="${X(lp.m)>W-70?"end":"middle"}" style="fill:var(--text);font-size:12px;font-weight:600">${fv(lp.v)}</text>`;
   }
   const al=T().alarm;
   if(al&&al.k===edit)g+=`<line x1="${X(al.t)}" x2="${X(al.t)}" y1="${M.t}" y2="${H-M.b}" stroke="#e03131" stroke-width="2"/><text x="${X(al.t)}" y="${M.t+16}" text-anchor="middle" style="fill:#e03131;font-size:18px">⚠</text>`;
@@ -491,7 +492,16 @@ async function loadHist(){
       let ts=p.lu!=null?p.lu:p.lc;ts=typeof ts==="number"?ts*1000:Date.parse(ts);
       const m=Math.max(0,(ts-a.getTime())/60000);if(m<=1440)pts.push({m,v});
     });
-    if(HIST.k===kk&&HIST.id===sid){HIST.pts=pts;renderChart()}
+    if(HIST.k===kk&&HIST.id===sid){HIST.pts=pts;renderChart();if(!pts.length)note("Nincs előzmény adat ehhez a hőmérőhöz ("+sid+") erre a napra.")}
+  }catch(e){note("Az előzmények lekérése nem sikerült: "+e.message)}
+}
+async function statusPoll(){
+  if(!inHA||!loaded)return;
+  try{
+    const r=await bridge("ws",{type:"futes_utemezo/status"});
+    ST=r.status||{};const al=r.alarms||{};
+    S.thermos.forEach(t=>{if(al[t.id])t.alarm=al[t.id];else delete t.alarm});
+    renderInfo();renderChart();
   }catch(e){}
 }
 function applyAlarms(r){
@@ -518,6 +528,7 @@ async function haInit(){
   note("Nem sikerült csatlakozni a Home Assistanthoz – az adatok csak ebben a böngészőben vannak.");
 }
 if(inHA)haInit();
+setInterval(statusPoll,5000);
 setInterval(()=>{if(inHA&&loaded&&edit===dk(new Date())){HIST.k="";loadHist()}},60000);
 </script>
 </body>
