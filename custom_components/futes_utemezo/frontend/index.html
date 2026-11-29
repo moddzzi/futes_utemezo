@@ -101,6 +101,10 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
  svg{max-height:none}
  .chip{font-size:12px;padding:2px 8px}
 }
+.cth{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ib{width:24px;height:24px;border-radius:50%;padding:0;font:italic 700 14px/1 Georgia,serif;flex:none}
+.help{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 10px;margin:6px 0;font-size:12.5px;color:var(--muted)}
+.help p{margin:4px 0}
 </style>
 </head>
 <body>
@@ -126,13 +130,16 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
     <button id="apply" class="pri">Séma másolása a kijelöltekre</button>
     <button id="clr">Kijelöltek sémájának törlése</button>
     <div class="note" id="note"></div>
-    <p class="mini"><b>Séma másolása:</b> 1) jelöld ki a cél napo(ka)t (Ctrl / Shift + kattintás), 2) Ctrl + kattints a forrás napra (az lesz a szerkesztett nap), 3) nyomd meg a „Séma másolása a kijelöltekre” gombot.</p>
   </aside>
   <main>
     <div class="card">
-      <div class="ct" id="ct"></div>
+      <div class="cth"><div class="ct" id="ct"></div><button id="ib" class="ib" title="Súgó" aria-label="Info">i</button></div>
       <div class="alm" id="alm"></div>
-      <p class="hint">Jobb gomb (érintőn hosszú nyomás) a grafikonon: új pont / módosítás / törlés. Színek: <span style="color:var(--cold)">■ 20 °C alatt</span> <span style="color:var(--mid)">■ 20–22 °C</span> <span style="color:var(--hot)">■ 22 °C felett</span> <span style="color:var(--text)">▬ mért hőmérséklet</span></p>
+      <div class="help" id="help" hidden>
+        <p><b>Grafikon:</b> jobb gomb (érintőn hosszú nyomás) a grafikonon: új pont / módosítás / törlés.</p>
+        <p><b>Séma másolása:</b> 1) jelöld ki a cél napo(ka)t (Ctrl / Shift + kattintás), 2) Ctrl + kattints a forrás napra (az lesz a szerkesztett nap), 3) nyomd meg a „Séma másolása a kijelöltekre” gombot.</p>
+      </div>
+      <p class="hint"><span style="color:var(--cold)">■ 20 °C alatt</span> <span style="color:var(--mid)">■ 20–22 °C</span> <span style="color:var(--hot)">■ 22 °C felett</span> <span style="color:var(--text)">▬ mért hőmérséklet</span></p>
       <svg id="svg" viewBox="0 0 960 330" role="img" aria-label="Napi hőmérséklet-ütemezés"></svg>
       <div class="chips" id="chips"></div>
     </div>
@@ -184,7 +191,7 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
 <script>
 const KEY="nobo-sched-v2",TMIN=5,TMAX=30,M={l:54,r:18,t:14,b:34};let W=960,H=330;
 const $=id=>document.getElementById(id);
-const pad=n=>String(n).padStart(2,"0"),fmt=t=>pad(t/60|0)+":"+pad(t%60),fv=v=>String(v).replace(".",",")+" °C";
+const pad=n=>String(n).padStart(2,"0"),fmt=t=>pad(t/60|0)+":"+pad(t%60),fv=v=>String(v).replace(".",",")+" °C",fv1=v=>(Math.round(v*10)/10).toFixed(1).replace(".",",")+" °C";
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const uid=()=>"x"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const newT=(id,name)=>({id,name,sensor:null,plug:null,map:{}});
@@ -205,7 +212,7 @@ if(!S.draft)S.draft=newT("draft","Nincs hőmérő");
 const T=()=>S.thermos.find(t=>t.id===S.cur)||S.thermos[0]||S.draft;
 const D=()=>T().map;
 /* Home Assistant híd (csak ha az oldal a HA panelben fut) */
-const FRONT="0.2.1",HAV=new URLSearchParams(location.search).get("r")||"";
+const FRONT="0.2.2",HAV=new URLSearchParams(location.search).get("r")||"";
 function renderVer(){
   const e=$("ver");if(!e)return;
   const bad=HAV&&HAV!==FRONT;
@@ -251,7 +258,7 @@ function renderInfo(){
     `<span>Célhőfok most (ma): <b>${S.off?"KI":c.cur?fv(c.cur.v):"ma nincs séma"}</b></span>`+
     `<span>Következő váltás: <b>${S.off?"—":c.nl||"nincs"}</b></span>`+
     `<span>Konnektor: <b>${plugName()}</b></span>`+
-    ((st=>st&&st.temp!=null?`<span>Mért: <b>${fv(st.temp)}</b> · konnektor: <b>${st.on?"be":"ki"}</b></span>`:"")(ST[T().id]))+
+    ((st=>st&&st.temp!=null?`<span>Mért: <b>${fv1(st.temp)}</b> · konnektor: <b>${st.on?"be":"ki"}</b></span>`:"")(ST[T().id]))+
     S.thermos.filter(t=>t.alarm).map(t=>`<span style="color:#ff8787">⚠ Hiba: <b>${esc(t.name)}</b></span>`).join("");
   $("ct").textContent=`${lbl(edit)} · ${T().name} · ${pts().length} pont · kijelölve: ${sel.size} nap`;
   const al=T().alarm,am=$("alm");
@@ -289,7 +296,7 @@ function renderChart(){
     const yy=v=>Y(Math.min(TMAX,Math.max(TMIN,v)));
     g+=`<path d="${hp.map((p,i)=>(i?"L":"M")+X(p.m)+" "+yy(p.v)).join("")}" fill="none" style="stroke:var(--text)" stroke-width="1.4" stroke-linejoin="round" opacity=".85"/>`;
     const lp=hp[hp.length-1];
-    g+=`<circle cx="${X(lp.m)}" cy="${yy(lp.v)}" r="3" style="fill:var(--text)"/><text x="${X(lp.m)}" y="${yy(lp.v)-9}" text-anchor="${X(lp.m)>W-70?"end":"middle"}" style="fill:var(--text);font-size:12px;font-weight:600">${fv(lp.v)}</text>`;
+    g+=`<circle cx="${X(lp.m)}" cy="${yy(lp.v)}" r="3" style="fill:var(--text)"/><text x="${X(lp.m)}" y="${yy(lp.v)-9}" text-anchor="${X(lp.m)>W-70?"end":"middle"}" style="fill:var(--text);font-size:12px;font-weight:600">${fv1(lp.v)}</text>`;
   }
   const al=T().alarm;
   if(al&&al.k===edit)g+=`<line x1="${X(al.t)}" x2="${X(al.t)}" y1="${M.t}" y2="${H-M.b}" stroke="#e03131" stroke-width="2"/><text x="${X(al.t)}" y="${M.t+16}" text-anchor="middle" style="fill:#e03131;font-size:18px">⚠</text>`;
@@ -359,6 +366,7 @@ $("clr").onclick=()=>{
 };
 $("th").onchange=e=>{S.cur=e.target.value;save();note("");renderAll()};
 $("tog").onclick=()=>{S.open=!S.open;save();renderAll()};
+$("ib").onclick=()=>{const h=$("help");h.hidden=!h.hidden};
 $("all").onclick=()=>{S.off=!S.off;save();renderAll()};
 
 /* pont szerkesztő ablak */
