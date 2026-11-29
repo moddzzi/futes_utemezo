@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fűtés ütemező</title>
 <style>
-:root{--bg:#f5f3ef;--panel:#fff;--text:#24211e;--muted:#6d675f;--line:#d8d2c9;--grid:#ece8e1;--accent:#8cc7c0;--fill:rgba(140,199,192,.3);--onacc:#17403c;--bar:#2b2724;--bart:#f5f3ef;--hot:#e03131;--mid:#2f9e44;--cold:#2f7cf6;--dot:#8db8f5;
+:root{--bg:#f5f3ef;--panel:#fff;--text:#24211e;--muted:#6d675f;--line:#d8d2c9;--grid:#ece8e1;--accent:#8cc7c0;--fill:rgba(140,199,192,.3);--onacc:#17403c;--bar:#2b2724;--bart:#f5f3ef;--hot:#e03131;--mid:#2f9e44;--cold:#2f7cf6;--dot:#8db8f5;--wk:#e3ded6;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171513;--panel:#211e1b;--text:#ece8e2;--muted:#a39c92;--line:#3a352f;--grid:#2c2824;--accent:#6fb3ab;--fill:rgba(111,179,171,.25);--onacc:#0f2a27;--bar:#0e0d0c;--bart:#ece8e2;--hot:#ff6b6b;--mid:#69db7c;--cold:#74a7ff;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#171513;--panel:#211e1b;--text:#ece8e2;--muted:#a39c92;--line:#3a352f;--grid:#2c2824;--accent:#6fb3ab;--fill:rgba(111,179,171,.25);--onacc:#0f2a27;--bar:#0e0d0c;--bart:#ece8e2;--hot:#ff6b6b;--mid:#69db7c;--cold:#74a7ff;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171513;--panel:#211e1b;--text:#ece8e2;--muted:#a39c92;--line:#3a352f;--grid:#2c2824;--accent:#6fb3ab;--fill:rgba(111,179,171,.25);--onacc:#0f2a27;--bar:#0e0d0c;--bart:#ece8e2;--hot:#ff6b6b;--mid:#69db7c;--cold:#74a7ff;--wk:#0e0d0c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#171513;--panel:#211e1b;--text:#ece8e2;--muted:#a39c92;--line:#3a352f;--grid:#2c2824;--accent:#6fb3ab;--fill:rgba(111,179,171,.25);--onacc:#0f2a27;--bar:#0e0d0c;--bart:#ece8e2;--hot:#ff6b6b;--mid:#69db7c;--cold:#74a7ff;--wk:#0e0d0c;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
@@ -105,6 +105,7 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
 .ib{width:24px;height:24px;border-radius:50%;padding:0;font:italic 700 14px/1 Georgia,serif;flex:none}
 .help{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 10px;margin:6px 0;font-size:12.5px;color:var(--muted)}
 .help p{margin:4px 0}
+.side .cal .wn{background:var(--wk)}
 </style>
 </head>
 <body>
@@ -121,7 +122,6 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
   <aside class="side">
     <h2>Hőmérő</h2>
     <select id="th"></select>
-    <button id="mng">Hőmérő - Konnektor párosítás…</button>
     <h2>Naptár</h2>
     <div class="cn"><button id="pv" aria-label="Előző hónap">◀</button><b id="mt2"></b><button id="nx" aria-label="Következő hónap">▶</button></div>
     <div class="cal" id="cal"></div>
@@ -129,6 +129,7 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
     <button id="mon">Egész hónap kijelölése</button>
     <button id="apply" class="pri">Séma másolása a kijelöltekre</button>
     <button id="clr">Kijelöltek sémájának törlése</button>
+    <button id="mng">Hőmérő - Konnektor párosítás…</button>
     <div class="note" id="note"></div>
   </aside>
   <main>
@@ -212,7 +213,7 @@ if(!S.draft)S.draft=newT("draft","Nincs hőmérő");
 const T=()=>S.thermos.find(t=>t.id===S.cur)||S.thermos[0]||S.draft;
 const D=()=>T().map;
 /* Home Assistant híd (csak ha az oldal a HA panelben fut) */
-const FRONT="0.2.2",HAV=new URLSearchParams(location.search).get("r")||"";
+const FRONT="0.2.3",HAV=new URLSearchParams(location.search).get("r")||"";
 function renderVer(){
   const e=$("ver");if(!e)return;
   const bad=HAV&&HAV!==FRONT;
