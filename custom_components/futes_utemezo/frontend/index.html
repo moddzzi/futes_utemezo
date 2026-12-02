@@ -106,6 +106,20 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
 .help{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 10px;margin:6px 0;font-size:12.5px;color:var(--muted)}
 .help p{margin:4px 0}
 .side .cal .wn{background:var(--wk)}
+.layout.list .side{display:none}
+.islist #tog{display:none}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,.7fr) minmax(0,1.6fr) minmax(0,1.8fr) 272px;gap:8px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line);font-size:13.5px}
+.prow[data-id]{cursor:pointer}.prow[data-id]:hover{background:var(--fill)}
+.ph{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);cursor:default}
+.sub{font-size:12px;color:var(--muted)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;background:var(--muted)}
+.dot.ok{background:#2f9e44}.dot.warn{background:#f08c00}.dot.error{background:#e03131}
+.prow.perr{background:rgba(224,49,49,.1)}
+.msg{font-size:12px;color:var(--muted);margin-top:2px}.prow.perr .msg{color:#e03131}
+.acts{display:flex;gap:5px;flex-wrap:wrap}.acts button{padding:3px 8px;font-size:12px}
+.chk{display:flex;flex-direction:column;gap:4px}.ck{display:flex;align-items:center;gap:6px;color:var(--text);font-size:13px}.ck input{width:auto}
+.bk{padding:3px 9px;font-size:13px}
+@media(max-width:700px){.prow{grid-template-columns:1fr 1fr}.ph{display:none}.prow>div::before{content:attr(data-l);display:block;font-size:10.5px;text-transform:uppercase;color:var(--muted)}.prow>.acts{grid-column:1/-1}.prow>.acts::before{content:none}}
 </style>
 </head>
 <body>
@@ -129,12 +143,20 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
     <button id="mon">Egész hónap kijelölése</button>
     <button id="apply" class="pri">Séma másolása a kijelöltekre</button>
     <button id="clr">Kijelöltek sémájának törlése</button>
-    <button id="mng">Hőmérő - Konnektor párosítás…</button>
+    <button id="prb">Védelem és hibajelzés…</button>
     <div class="note" id="note"></div>
   </aside>
-  <main>
+  <main id="listv" hidden>
     <div class="card">
-      <div class="cth"><div class="ct" id="ct"></div><button id="ib" class="ib" title="Súgó" aria-label="Info">i</button></div>
+      <div class="cth"><div class="ct">Párosított hőmérők és konnektorok</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap"><button id="addp2">+ Új párosítás</button><button id="ents">Választható eszközök…</button></div></div>
+      <div class="note" id="lnote"></div>
+      <div id="plist"></div>
+    </div>
+  </main>
+  <main id="graphv">
+    <div class="card">
+      <div class="cth"><div style="display:flex;align-items:center;gap:8px;min-width:0"><button id="back2" class="bk">← Lista</button><div class="ct" id="ct"></div></div><button id="ib" class="ib" title="Súgó" aria-label="Info">i</button></div>
       <div class="alm" id="alm"></div>
       <div class="help" id="help" hidden>
         <p><b>Grafikon:</b> jobb gomb (érintőn hosszú nyomás) a grafikonon: új pont / módosítás / törlés.</p>
@@ -163,10 +185,7 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
 </dialog>
 
 <dialog id="mdlg">
-  <h3>Hőmérő - Konnektor párosítás</h3>
-  <div class="mr"><button id="ents">Választható eszközök…</button></div>
-  <div id="tiles" class="tiles"></div>
-  <div class="mh">Védelem – <span id="pn2"></span></div>
+  <h3>Védelem – <span id="pn2"></span></h3>
   <div id="pr"></div>
   <div class="btns"><button class="pri" id="mclose">Kész</button></div>
 </dialog>
@@ -176,7 +195,7 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
   <p class="hint" id="pnote"></p>
   <label class="fld">Név (pl. szoba)<input id="pname" placeholder="pl. Nappali"></label>
   <label class="fld">Hőmérő<select id="psel"></select></label>
-  <label class="fld">Konnektor<select id="pplg"></select></label>
+  <div class="fld"><span>Konnektor(ok)</span><div id="pplg" class="chk"></div></div>
   <div class="err" id="perr"></div>
   <div class="btns"><button id="pcancel">Mégse</button><button class="pri" id="pok">Párosítás</button></div>
 </dialog>
@@ -195,7 +214,8 @@ const $=id=>document.getElementById(id);
 const pad=n=>String(n).padStart(2,"0"),fmt=t=>pad(t/60|0)+":"+pad(t%60),fv=v=>String(v).replace(".",",")+" °C",fv1=v=>(Math.round(v*10)/10).toFixed(1).replace(".",",")+" °C";
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const uid=()=>"x"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const newT=(id,name)=>({id,name,sensor:null,plug:null,map:{}});
+const newT=(id,name)=>({id,name,sensor:null,plugs:[],map:{}});
+const plugsOf=t=>t.plugs||[];
 /* dátum segédek: kulcs = "ÉÉÉÉ-HH-NN" */
 const dk=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const pd=k=>{const[a,b,c]=k.split("-").map(Number);return new Date(a,b-1,c)};
@@ -207,13 +227,15 @@ let S=null;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!Array.isArray(S.thermos))S={open:true,off:false,theme:"light",thermos:[],cur:""};
 if(S.plugs){S.thermos.forEach(t=>{const p=S.plugs.find(x=>x.id===t.plug);t.plug=p&&p.eid?{id:p.eid,name:p.name||p.eid}:null;t.sensor=null});delete S.plugs}
-S.thermos=S.thermos.filter(t=>t.plug||t.sensor||Object.keys(t.map||{}).length);
+const normT=()=>{S.thermos.forEach(t=>{if(!t.plugs)t.plugs=t.plug?[t.plug]:[];delete t.plug;if(!t.map)t.map={}})};
+normT();
+S.thermos=S.thermos.filter(t=>t.plugs.length||t.sensor||Object.keys(t.map||{}).length);
 S.thermos.forEach(t=>{if(!t.map)t.map={}});
 if(!S.draft)S.draft=newT("draft","Nincs hőmérő");
 const T=()=>S.thermos.find(t=>t.id===S.cur)||S.thermos[0]||S.draft;
 const D=()=>T().map;
 /* Home Assistant híd (csak ha az oldal a HA panelben fut) */
-const FRONT="0.2.3",HAV=new URLSearchParams(location.search).get("r")||"";
+const FRONT="0.3.0",HAV=new URLSearchParams(location.search).get("r")||"";
 function renderVer(){
   const e=$("ver");if(!e)return;
   const bad=HAV&&HAV!==FRONT;
@@ -233,14 +255,14 @@ async function haSave(){
 }
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(inHA&&loaded){clearTimeout(saveT);saveT=setTimeout(haSave,300)}};
 const today=dk(new Date());
-let edit=today,anchor=today,sel=new Set([today]),multi=false,view={y:new Date().getFullYear(),m:new Date().getMonth()},editing=null,clrArm=false;
+let edit=today,anchor=today,sel=new Set([today]),multi=false,view={y:new Date().getFullYear(),m:new Date().getMonth()},editing=null,clrArm=false,page="list";
 const pts=(k=edit)=>(D()[k]||[]).sort((a,b)=>a.t-b.t);
 const tidy=k=>{if(D()[k]&&!D()[k].length)delete D()[k]};
-const plugName=()=>{const p=T().plug;return p?esc(p.name||p.id):"nincs párosítva"};
+const plugName=()=>plugsOf(T()).map(p=>esc(p.name||p.id)).join(", ")||"nincs párosítva";
 const colr=v=>v>22?"var(--hot)":v<20?"var(--cold)":"var(--mid)";
-const P=()=>T().prot||(T().prot={max:2,min:20,stale:180});
+const P=()=>{const p=T().prot||(T().prot={}),d={max:1,min:20,stale:60,pw:5};for(const k in d)if(p[k]==null)p[k]=d[k];return p};
 const X=t=>M.l+t/1440*(W-M.l-M.r),Y=v=>M.t+(TMAX-v)/(TMAX-TMIN)*(H-M.t-M.b);
-const note=s=>{$("note").textContent=s};
+const note=s=>{$("note").textContent=s;const l=$("lnote");if(l)l.textContent=s};
 
 function current(){
   const n=new Date(),k=dk(n),m=n.getHours()*60+n.getMinutes(),L=pts(k);
@@ -254,7 +276,7 @@ function current(){
 }
 function renderInfo(){
   const c=current(),n=c.n;
-  $("info").innerHTML=
+  $("info").innerHTML=page==="list"?listSummary():
     `<span>Ma: <b>${pad(n.getHours())}:${pad(n.getMinutes())}</b></span>`+
     `<span>Célhőfok most (ma): <b>${S.off?"KI":c.cur?fv(c.cur.v):"ma nincs séma"}</b></span>`+
     `<span>Következő váltás: <b>${S.off?"—":c.nl||"nincs"}</b></span>`+
@@ -266,7 +288,7 @@ function renderInfo(){
   am.className="alm"+(al?" on":"");
   am.textContent=al?`⚠ ${al.msg} (${lbl(al.k)}, ${fmt(al.t)})`:"";
   $("offb").className="offb"+(S.off?" on":"");
-  $("offb").textContent=`Minden fűtés ki van kapcsolva – az ütemezés szünetel (${S.thermos.filter(t=>t.plug).length} párosított konnektor).`;
+  $("offb").textContent=`Minden fűtés ki van kapcsolva – az ütemezés szünetel (${S.thermos.reduce((n,t)=>n+plugsOf(t).length,0)} párosított konnektor).`;
   $("all").textContent=S.off?"Fűtés engedélyezése":"Minden fűtés ki";
   $("all").className=S.off?"on":"";
 }
@@ -300,7 +322,7 @@ function renderChart(){
     g+=`<circle cx="${X(lp.m)}" cy="${yy(lp.v)}" r="3" style="fill:var(--text)"/><text x="${X(lp.m)}" y="${yy(lp.v)-9}" text-anchor="${X(lp.m)>W-70?"end":"middle"}" style="fill:var(--text);font-size:12px;font-weight:600">${fv1(lp.v)}</text>`;
   }
   const al=T().alarm;
-  if(al&&al.k===edit)g+=`<line x1="${X(al.t)}" x2="${X(al.t)}" y1="${M.t}" y2="${H-M.b}" stroke="#e03131" stroke-width="2"/><text x="${X(al.t)}" y="${M.t+16}" text-anchor="middle" style="fill:#e03131;font-size:18px">⚠</text>`;
+  if(al&&al.k===edit)g+=`<line x1="${X(al.t)}" x2="${X(al.t)}" y1="${M.t+22}" y2="${H-M.b}" stroke="#e03131" stroke-width="2"/><text x="${X(al.t)}" y="${M.t+16}" text-anchor="middle" style="fill:#e03131;font-size:18px">⚠</text>`;
   const c=current();
   if(c.k===edit)g+=`<line x1="${X(c.m)}" x2="${X(c.m)}" y1="${M.t}" y2="${H-M.b}" stroke="var(--muted)" stroke-dasharray="5 4"/>`;
   $("svg").innerHTML=g;
@@ -326,9 +348,12 @@ function renderCal(){
 }
 function renderAll(){
   renderVer();
-  if(HIST.k!==edit||HIST.id!==((T().sensor||{}).id||""))loadHist();
+  if(page==="graph"&&(HIST.k!==edit||HIST.id!==((T().sensor||{}).id||"")))loadHist();
   $("th").innerHTML=!S.thermos.length?"<option>Nincs hőmérő – párosíts</option>":S.thermos.map(t=>`<option value="${t.id}"${t.id===T().id?" selected":""}>${esc(t.name)}</option>`).join("");
-  renderCal();renderChart();renderInfo();$("layout").classList.toggle("closed",!S.open);
+  const L=page==="list";
+  $("layout").classList.toggle("list",L);document.body.classList.toggle("islist",L);$("listv").hidden=!L;$("graphv").hidden=L;
+  if(L)renderList();else{renderCal();renderChart()}
+  renderInfo();$("layout").classList.toggle("closed",!S.open);
 }
 
 /* naptár */
@@ -412,7 +437,45 @@ svg.addEventListener("touchstart",e=>{const t=e.touches[0];lp=setTimeout(()=>hit
 ["touchend","touchmove","touchcancel"].forEach(n=>svg.addEventListener(n,()=>clearTimeout(lp),{passive:true}));
 $("chips").onclick=e=>{const b=e.target.closest(".chip");if(!b)return;openDlg(pts().find(p=>p.t===Number(b.dataset.t)))};
 
-/* hőmérő - konnektor párosítás */
+/* lista nézet */
+function listSummary(){
+  const n=S.thermos.length,er=S.thermos.filter(t=>(ST[t.id]||{}).state==="error").length,h=new Date();
+  return `<span>Ma: <b>${pad(h.getHours())}:${pad(h.getMinutes())}</b></span><span>Párosítások: <b>${n}</b></span><span>Hiba: <b${er?' style="color:#ff8787"':""}>${er}</b></span>`;
+}
+const stLabel=s=>s==="error"?"Hiba – vezérlés leállítva":s==="warn"?"Figyelmeztetés":s==="idle"?"Szünetel":"Működik";
+function renderList(){
+  const Lt=S.thermos;
+  if(!Lt.length){$("plist").innerHTML=`<p class="hint" style="margin:12px 4px">Még nincs párosítás. Kattints az „+ Új párosítás” gombra, és válassz egy hőmérőt és egy vagy több konnektort.</p>`;return}
+  $("plist").innerHTML=`<div class="prow ph"><div>Név</div><div>Hőmérő</div><div>Célhőfok</div><div>Konnektor</div><div>Állapot</div><div></div></div>`+Lt.map(t=>{
+    const s=ST[t.id]||null,pl=plugsOf(t),paired=!!(t.sensor&&pl.length);
+    const nm=id=>{const p=pl.find(x=>x.id===id);return esc(p?p.name||p.id:id)};
+    const plugs=s&&s.plugs?s.plugs.map(p=>`<div>${nm(p.id)} · <b>${!p.avail?"nem elérhető":p.on?"be":"ki"}</b>${p.on&&p.power!=null?" · "+Math.round(p.power)+" W":""}</div>`).join(""):pl.map(p=>`<div>${esc(p.name||p.id)}</div>`).join("")||"—";
+    const state=paired&&s?s.state:"idle";
+    const msgs=!paired?["Nincs párosítva"]:s?s.msgs:["Várakozás az adatokra…"];
+    return `<div class="prow${state==="error"?" perr":""}" data-id="${t.id}">`+
+      `<div class="nm"><b>${esc(t.name)}</b></div>`+
+      `<div data-l="Hőmérő">${t.sensor?esc(t.sensor.name):"—"}<div class="sub">${s&&s.temp!=null?"Mért: "+fv1(s.temp):""}</div></div>`+
+      `<div data-l="Célhőfok">${s&&s.target!=null?fv(s.target):paired?"nincs séma":"—"}</div>`+
+      `<div data-l="Konnektor">${plugs}</div>`+
+      `<div data-l="Állapot"><span class="dot ${state}"></span>${stLabel(state)}${msgs.map(m=>`<div class="msg">${esc(m)}</div>`).join("")}</div>`+
+      `<div class="acts">${paired?`<button data-edt>Szerkeszt</button><button data-unp>Felbontás</button>`:`<button data-edt>+ Párosít</button>`}${s&&s.latched?`<button data-rst>Hiba törlése</button>`:""}<button data-del>${delArm===t.id?"Biztos?":"Törlés"}</button></div></div>`}).join("");
+}
+function openGraph(id){S.cur=id;page="graph";if(window.innerWidth<=700)S.open=false;HIST.k="";save();note("");renderAll()}
+$("back2").onclick=()=>{page="list";renderAll()};
+$("plist").onclick=e=>{
+  const r=e.target.closest(".prow[data-id]");if(!r)return;
+  const id=r.dataset.id,b=e.target.closest("button");
+  if(!b)return openGraph(id);
+  if(b.dataset.edt!==undefined)return openPick(id);
+  if(b.dataset.unp!==undefined){const t=S.thermos.find(x=>x.id===id);t.sensor=null;t.plugs=[];save();return renderAll()}
+  if(b.dataset.rst!==undefined){bridge("ws",{type:"futes_utemezo/reset",thermo:id}).then(statusPoll).catch(err=>note("A hiba törlése nem sikerült: "+err.message));return}
+  if(b.dataset.del!==undefined){
+    if(delArm!==id){delArm=id;renderList();setTimeout(()=>{if(delArm===id){delArm=null;if(page==="list")renderList()}},3000);return}
+    delArm=null;S.thermos=S.thermos.filter(x=>x.id!==id);if(S.cur===id)S.cur="";save();renderAll();
+  }
+};
+$("addp2").onclick=()=>openPick("");
+
 /* Minta lista: a Home Assistant bekötése után ide a HA-ban megjelenő valódi eszközök kerülnek. */
 const HA={all:[
  {id:"sensor.nappali_temperature",name:"Nappali hőmérő (SNZB-02P)",cls:"temperature"},
@@ -429,66 +492,49 @@ const autoRole=e=>e.id.startsWith("switch.")?"p":e.cls==="temperature"?"s":"";
 const roleOf=e=>S.roles&&e.id in S.roles?S.roles[e.id]:autoRole(e);
 const hSens=()=>HA.all.filter(e=>roleOf(e)==="s"),hPlug=()=>HA.all.filter(e=>roleOf(e)==="p");
 const mg=$("mdlg"),pg=$("pdlg");let pTarget=null,delArm=null;
-const usedBy=(k,ex)=>new Set(S.thermos.filter(t=>t.id!==ex&&t[k]).map(t=>t[k].id));
+const usedSens=ex=>new Set(S.thermos.filter(t=>t.id!==ex&&t.sensor).map(t=>t.sensor.id));
+const usedPlugs=ex=>new Set(S.thermos.filter(t=>t.id!==ex).flatMap(t=>plugsOf(t).map(p=>p.id)));
+
+/* védelmi beállítások (a kiválasztott hőmérőhöz) */
 function renderPrt(){
   const t=T(),p=P();
   $("pn2").textContent=t.name;
-  $("pr").innerHTML=`<label class="pr">Túlmelegedési határ (°C a célhőfok fölött)<input id="p1" type="number" min="0.5" max="10" step="0.5" value="${p.max}"></label>`+
-   `<label class="pr">Ennyi ideig tartva (perc)<input id="p2" type="number" min="1" max="240" value="${p.min}"></label>`+
-   `<label class="pr">Szenzor adatkimaradás (perc)<input id="p3" type="number" min="5" max="600" value="${p.stale}"></label>`+
-   `<button id="tst">${t.alarm?"Figyelmeztetés elhárítása":"Figyelmeztetés kipróbálása"}</button><p class="hint">Éles működés a Home Assistant bekötése után; addig csak a beállítás és a jelzés látható.</p>`;
+  $("pr").innerHTML=`<label class="pr">Hőfelesleg a célhőfok fölött (°C)<input id="p1" type="number" min="0.5" max="10" step="0.5" value="${p.max}"></label>`+
+   `<label class="pr">Hibajelzés ennyi perc után<input id="p2" type="number" min="1" max="240" value="${p.min}"></label>`+
+   `<label class="pr">Adatkimaradás jelzése (perc)<input id="p3" type="number" min="5" max="600" value="${p.stale}"></label>`+
+   `<label class="pr">Fogyasztás-küszöb (W)<input id="p4" type="number" min="1" max="500" value="${p.pw}"></label>`+
+   `<p class="hint"><b>Hiba</b> (a vezérlés leáll, kézi törlés kell): ha a szoba hőmérséklete a célhőfok + hőfelesleg fölött marad a megadott ideig, <b>és</b> a konnektor be van kapcsolva és legalább a küszöbnyi teljesítményt veszi fel. Kikapcsolt konnektor mellett a magas hőfok nem hiba. <b>Adatkimaradás:</b> ha a hőmérő ennyi ideje nem küldött adatot, a konnektor kikapcsol, és jelzés jelenik meg.</p>`;
 }
-function renderMgr(){
-  const dt=t=>t.sensor?esc(t.sensor.name):"—",dp=t=>t.plug?esc(t.plug.name):"—";
-  $("tiles").className="";
-  $("tiles").innerHTML=(S.thermos.length?`<div class="lrow lh"><span>Név</span><span>Hőmérő</span><span>Konnektor</span><span></span></div>`:"")+S.thermos.map(t=>{
-    const free=!t.sensor&&!t.plug;
-    return `<div class="lrow" data-id="${t.id}"><input class="tn" value="${esc(t.name)}" aria-label="Név"><span>${free?"nincs párosítva":dt(t)}</span><span>${free?"":dp(t)}</span><span class="mr" style="margin:0">${free?`<button data-pair="${t.id}">+ Párosít</button>`:`<button data-unp="${t.id}">Felbontás</button>`}<button data-del="${t.id}">Törlés</button></span></div>`}).join("")+
-    `<button class="plus-l" data-pair="">+ Új párosítás</button>`;
-  renderPrt();
-}
+mg.addEventListener("change",e=>{
+  const k={p1:"max",p2:"min",p3:"stale",p4:"pw"}[e.target.id];if(!k)return;
+  const v=Number(e.target.value);if(v>0)P()[k]=v;save();renderPrt();
+});
+$("mclose").onclick=()=>mg.close();
+$("prb").onclick=()=>{renderPrt();mg.showModal()};
+
+/* párosítás: egy hőmérő, több konnektor */
 function openPick(id){
   pTarget=id||null;const t=id&&S.thermos.find(x=>x.id===id);
-  const us=usedBy("sensor",id),up=usedBy("plug",id);
-  const opt=(a,u)=>a.map(x=>`<option value="${x.id}"${u.has(x.id)?" disabled":""}>${esc(x.name)}${u.has(x.id)?" (már használatban)":""}</option>`).join("");
+  const us=usedSens(id),up=usedPlugs(id),cur=new Set(t?plugsOf(t).map(p=>p.id):[]);
   $("pt2").textContent=t?"Párosítás – "+t.name:"Új párosítás";
   $("pnote").textContent="Minta lista – a Home Assistant bekötése után itt a HA-ban megjelenő hőmérők és konnektorok szerepelnek.";
   $("pname").value=t?t.name:"";
-  $("psel").innerHTML=opt(hSens(),us);$("pplg").innerHTML=opt(hPlug(),up);
+  $("psel").innerHTML=hSens().map(x=>`<option value="${esc(x.id)}"${us.has(x.id)?" disabled":""}>${esc(x.name)}${us.has(x.id)?" (már használatban)":""}</option>`).join("");
+  if(t&&t.sensor)$("psel").value=t.sensor.id;
+  $("pplg").innerHTML=hPlug().map(x=>`<label class="ck"><input type="checkbox" value="${esc(x.id)}"${cur.has(x.id)?" checked":""}${up.has(x.id)?" disabled":""}> ${esc(x.name)}${up.has(x.id)?" (már használatban)":""}</label>`).join("")||`<p class="hint">Nincs választható konnektor.</p>`;
   $("perr").textContent="";pg.showModal();
 }
 $("pok").onclick=()=>{
-  const a=$("psel"),b=$("pplg"),s0=hSens().find(x=>x.id===a.value),p0=hPlug().find(x=>x.id===b.value);
-  if(!s0||!p0||a.selectedOptions[0].disabled||b.selectedOptions[0].disabled)return $("perr").textContent="Válassz egy szabad hőmérőt és egy szabad konnektort.";
+  const a=$("psel"),s0=hSens().find(x=>x.id===a.value);
+  const ps=[...$("pplg").querySelectorAll("input:checked")].map(i=>hPlug().find(x=>x.id===i.value)).filter(Boolean);
+  if(!s0||(a.selectedOptions[0]&&a.selectedOptions[0].disabled)||!ps.length)return $("perr").textContent="Válassz egy szabad hőmérőt és legalább egy szabad konnektort.";
   const name=$("pname").value.trim()||s0.name.replace(/ \(.*\)/,"");
-  if(pTarget){const t=S.thermos.find(x=>x.id===pTarget);t.sensor=s0;t.plug=p0;t.name=name}
-  else{const t=newT(uid(),name);t.sensor=s0;t.plug=p0;if(!S.thermos.length){t.map=S.draft.map;S.draft.map={}}S.thermos.push(t);S.cur=t.id}
-  save();pg.close();renderMgr();renderAll();
+  if(pTarget){const t=S.thermos.find(x=>x.id===pTarget);t.sensor=s0;t.plugs=ps;t.name=name}
+  else{const t=newT(uid(),name);t.sensor=s0;t.plugs=ps;if(!S.thermos.length){t.map=S.draft.map;S.draft.map={}}S.thermos.push(t);S.cur=t.id}
+  save();pg.close();renderAll();
 };
 $("pcancel").onclick=()=>pg.close();
-mg.addEventListener("input",e=>{
-  if(e.target.className!=="tn")return;
-  S.thermos.find(x=>x.id===e.target.closest(".tile,.lrow").dataset.id).name=e.target.value;save();
-});
-mg.addEventListener("change",e=>{
-  const k={p1:"max",p2:"min",p3:"stale"}[e.target.id];if(!k)return;
-  const v=Number(e.target.value);if(v>0)P()[k]=v;save();renderPrt();
-});
-mg.addEventListener("click",e=>{
-  const b=e.target.closest("button");if(!b)return;
-  if(b.id==="mclose")return mg.close();
-  if(b.id==="ents")return openEnt();
-  if(b.dataset.pair!==undefined)return openPick(b.dataset.pair);
-  if(b.dataset.unp){const t=S.thermos.find(x=>x.id===b.dataset.unp);t.sensor=t.plug=null;save();renderMgr();return renderAll()}
-  if(b.dataset.del){
-    const id=b.dataset.del;
-    if(delArm!==id){delArm=id;b.textContent="Biztos?";setTimeout(()=>{delArm=null;if(b.isConnected)b.textContent="Törlés"},3000);return}
-    delArm=null;S.thermos=S.thermos.filter(x=>x.id!==id);if(S.cur===id)S.cur="";save();renderMgr();return renderAll();
-  }
-  if(b.id==="tst"){const t=T();if(t.alarm)delete t.alarm;else{const n=new Date();t.alarm={k:dk(n),t:n.getHours()*60+n.getMinutes(),msg:"Teszt: a szoba hőmérséklete a megengedett fölött van, a konnektor leállítva"}}save();renderPrt();return renderAll()}
-});
-mg.addEventListener("close",renderAll);
-$("mng").onclick=()=>{renderMgr();mg.showModal()};
+$("ents").onclick=()=>openEnt();
 
 /* választható eszközök */
 function renderEnt(){
@@ -508,7 +554,7 @@ $("thm").onclick=()=>{S.theme=S.theme==="dark"?"light":"dark";save();applyTheme(
 applyTheme();
 
 renderAll();
-setInterval(()=>{renderInfo();renderChart()},30000);
+setInterval(()=>{renderInfo();if(page==="list")renderList();else renderChart()},30000);
 
 /* Home Assistant kapcsolat */
 /* mért hőmérséklet a HA előzményeiből */
@@ -537,7 +583,7 @@ async function statusPoll(){
     const r=await bridge("ws",{type:"futes_utemezo/status"});
     ST=r.status||{};const al=r.alarms||{};
     S.thermos.forEach(t=>{if(al[t.id])t.alarm=al[t.id];else delete t.alarm});
-    renderInfo();renderChart();
+    renderInfo();if(page==="list")renderList();else renderChart();
   }catch(e){}
 }
 function applyAlarms(r){
@@ -553,7 +599,7 @@ async function haInit(){
       HA.all=await bridge("entities");
       const r=await bridge("ws",{type:"futes_utemezo/get"});
       if(r.data&&Array.isArray(r.data.thermos)){
-        S.thermos=r.data.thermos;S.off=!!r.data.off;S.roles=r.data.roles||{};S.draft=r.data.draft||S.draft;
+        S.thermos=r.data.thermos;normT();S.off=!!r.data.off;S.roles=r.data.roles||{};S.draft=r.data.draft||S.draft;
         if(!S.thermos.some(t=>t.id===S.cur))S.cur="";
         loaded=true;
       }else{loaded=true;if(S.thermos.length||Object.keys(S.draft.map||{}).length)await haSave()}
