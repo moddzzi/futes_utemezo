@@ -18,7 +18,7 @@ header h1{font-size:16px;margin:0;font-weight:650}
 .info b{color:var(--accent)}
 button{font:inherit;cursor:pointer;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:6px 11px}
 button:hover{border-color:var(--accent)}
-#tog{background:transparent;color:var(--bart);border-color:rgba(255,255,255,.3);font-size:18px;line-height:1;padding:4px 10px}
+#back2{background:transparent;color:var(--bart);border-color:rgba(255,255,255,.3);font-size:14px;padding:4px 10px;white-space:nowrap}
 #all{background:#c92a2a;border-color:#c92a2a;color:#fff;font-weight:600}
 #all.on{background:#2b8a3e;border-color:#2b8a3e}
 .offb{display:none;background:#c92a2a;color:#fff;text-align:center;padding:5px 10px;font-size:13px}
@@ -107,7 +107,7 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
 .help p{margin:4px 0}
 .side .cal .wn{background:var(--wk)}
 .layout.list .side{display:none}
-.islist #tog{display:none}
+.islist #back2{display:none}
 .prow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,.7fr) minmax(0,1.6fr) minmax(0,1.8fr) 272px;gap:8px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line);font-size:13.5px}
 .prow[data-id]{cursor:pointer}.prow[data-id]:hover{background:var(--fill)}
 .ph{font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);cursor:default}
@@ -120,11 +120,12 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
 .chk{display:flex;flex-direction:column;gap:4px}.ck{display:flex;align-items:center;gap:6px;color:var(--text);font-size:13px}.ck input{width:auto}
 .bk{padding:3px 9px;font-size:13px}
 @media(max-width:700px){.prow{grid-template-columns:1fr 1fr}.ph{display:none}.prow>div::before{content:attr(data-l);display:block;font-size:10.5px;text-transform:uppercase;color:var(--muted)}.prow>.acts{grid-column:1/-1}.prow>.acts::before{content:none}}
+.pwv{margin-left:auto;font-size:12.5px;font-weight:600;white-space:nowrap}
 </style>
 </head>
 <body>
 <header>
-  <button id="tog" title="Menü elrejtése / megjelenítése" aria-label="Menü">☰</button>
+  <button id="back2" class="bk">← Lista</button>
   <h1>Fűtés ütemező</h1>
   <div class="info" id="info"></div>
   <b style="font-size:15px;letter-spacing:.3px">moddzzi</b><span id="ver" style="font-size:12px;opacity:.85;margin-left:-8px"></span>
@@ -156,13 +157,14 @@ input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(-
   </main>
   <main id="graphv">
     <div class="card">
-      <div class="cth"><div style="display:flex;align-items:center;gap:8px;min-width:0"><button id="back2" class="bk">← Lista</button><div class="ct" id="ct"></div></div><button id="ib" class="ib" title="Súgó" aria-label="Info">i</button></div>
+      <div class="cth"><div style="display:flex;align-items:center;gap:8px;min-width:0"><button id="tog" class="bk" title="Menü elrejtése / megjelenítése" aria-label="Menü" style="font-size:18px;line-height:1;padding:3px 10px">☰</button><div class="ct" id="ct"></div></div><span id="pw" class="pwv"></span><button id="ib" class="ib" title="Súgó" aria-label="Info">i</button></div>
       <div class="alm" id="alm"></div>
       <div class="help" id="help" hidden>
         <p><b>Grafikon:</b> jobb gomb (érintőn hosszú nyomás) a grafikonon: új pont / módosítás / törlés.</p>
         <p><b>Séma másolása:</b> 1) jelöld ki a cél napo(ka)t (Ctrl / Shift + kattintás), 2) Ctrl + kattints a forrás napra (az lesz a szerkesztett nap), 3) nyomd meg a „Séma másolása a kijelöltekre” gombot.</p>
       </div>
       <p class="hint"><span style="color:var(--cold)">■ 20 °C alatt</span> <span style="color:var(--mid)">■ 20–22 °C</span> <span style="color:var(--hot)">■ 22 °C felett</span> <span style="color:var(--text)">▬ mért hőmérséklet</span></p>
+      <div class="hint" id="hnote" style="cursor:pointer" title="Kattints az újrapróbáláshoz"></div>
       <svg id="svg" viewBox="0 0 960 330" role="img" aria-label="Napi hőmérséklet-ütemezés"></svg>
       <div class="chips" id="chips"></div>
     </div>
@@ -235,7 +237,7 @@ if(!S.draft)S.draft=newT("draft","Nincs hőmérő");
 const T=()=>S.thermos.find(t=>t.id===S.cur)||S.thermos[0]||S.draft;
 const D=()=>T().map;
 /* Home Assistant híd (csak ha az oldal a HA panelben fut) */
-const FRONT="0.3.0",HAV=new URLSearchParams(location.search).get("r")||"";
+const FRONT="0.3.1",HAV=new URLSearchParams(location.search).get("r")||"";
 function renderVer(){
   const e=$("ver");if(!e)return;
   const bad=HAV&&HAV!==FRONT;
@@ -247,7 +249,7 @@ const inHA=window.parent!==window;
 if(window.innerWidth<=700)S.open=false;
 let ST={},loaded=false,saveT=null,_rid=0,HIST={k:"",id:"-",pts:[]};const _pend={};
 window.addEventListener("message",e=>{const m=e.data;if(e.origin!==location.origin||!m||!m.futes||!_pend[m.id])return;const p=_pend[m.id];delete _pend[m.id];m.ok?p.res(m.result):p.rej(new Error(m.error))});
-const bridge=(cmd,payload)=>new Promise((res,rej)=>{const id=++_rid;_pend[id]={res,rej};parent.postMessage({futes:1,id,cmd,payload},location.origin);setTimeout(()=>{if(_pend[id]){delete _pend[id];rej(new Error("időtúllépés"))}},8000)});
+const bridge=(cmd,payload,to=8000)=>new Promise((res,rej)=>{const id=++_rid;_pend[id]={res,rej};parent.postMessage({futes:1,id,cmd,payload},location.origin);setTimeout(()=>{if(_pend[id]){delete _pend[id];rej(new Error("időtúllépés"))}},to)});
 async function haSave(){
   saveT=null;
   const d=JSON.parse(JSON.stringify(S));d.thermos.forEach(t=>delete t.alarm);delete d.theme;delete d.open;
@@ -291,6 +293,8 @@ function renderInfo(){
   $("offb").textContent=`Minden fűtés ki van kapcsolva – az ütemezés szünetel (${S.thermos.reduce((n,t)=>n+plugsOf(t).length,0)} párosított konnektor).`;
   $("all").textContent=S.off?"Fűtés engedélyezése":"Minden fűtés ki";
   $("all").className=S.off?"on":"";
+  const sp=ST[T().id],pws=sp&&sp.plugs?sp.plugs.filter(p=>p.power!=null):[],pe=$("pw");
+  if(pe){pe.textContent=pws.length?"Teljesítmény: "+Math.round(pws.reduce((a,p)=>a+p.power,0))+" W":"";pe.title=pws.map(p=>p.id+": "+Math.round(p.power)+" W").join("\n")}
 }
 function renderChart(){
   const bw=$("svg").getBoundingClientRect().width,sm=bw>0&&bw<700;
@@ -558,25 +562,38 @@ setInterval(()=>{renderInfo();if(page==="list")renderList();else renderChart()},
 
 /* Home Assistant kapcsolat */
 /* mért hőmérséklet a HA előzményeiből */
-async function loadHist(){
-  const sid=(T().sensor||{}).id||"";
-  if(!sid){HIST={k:edit,id:"",pts:[]};return}
+async function loadHist(retry=0){
+  const sid=(T().sensor||{}).id||"",hn=$("hnote"),msg=t=>{if(hn)hn.textContent=t};
+  if(!sid){HIST={k:edit,id:"",pts:[]};msg("");return}
   if(!inHA||!loaded)return;
   const kk=edit,a=pd(kk),b=new Date(a);b.setDate(b.getDate()+1);
-  const end=new Date()<b?new Date():b;
+  const end=new Date()<b?new Date():b,same=()=>HIST.k===kk&&HIST.id===sid;
   HIST={k:kk,id:sid,pts:[]};
-  if(end<=a)return;
+  if(end<=a){msg("");return}
+  msg("Mért görbe betöltése…");
+  const sec=p=>{let v=p.lu!=null?p.lu:p.lc!=null?p.lc:p.last_updated!=null?p.last_updated:p.last_changed;if(typeof v==="string")v=Date.parse(v)/1000;return v>1e11?v/1000:v};
+  const toM=ms=>Math.max(0,(ms-a.getTime())/60000);
   try{
-    const r=await bridge("ws",{type:"history/history_during_period",start_time:a.toISOString(),end_time:end.toISOString(),entity_ids:[sid],include_start_time_state:true,significant_changes_only:false,minimal_response:true,no_attributes:true});
-    const pts=[];
-    ((r&&r[sid])||[]).forEach(p=>{
-      const v=parseFloat(p.s);if(isNaN(v))return;
-      let ts=p.lu!=null?p.lu:p.lc;ts=typeof ts==="number"?ts*1000:Date.parse(ts);
-      const m=Math.max(0,(ts-a.getTime())/60000);if(m<=1440)pts.push({m,v});
-    });
-    if(HIST.k===kk&&HIST.id===sid){HIST.pts=pts;renderChart();if(!pts.length)note("Nincs előzmény adat ehhez a hőmérőhöz ("+sid+") erre a napra.")}
-  }catch(e){note("Az előzmények lekérése nem sikerült: "+e.message)}
+    const r=await bridge("ws",{type:"history/history_during_period",start_time:a.toISOString(),end_time:end.toISOString(),entity_ids:[sid],include_start_time_state:true,significant_changes_only:false,minimal_response:true,no_attributes:true},25000);
+    let pts=[];
+    ((r&&r[sid])||[]).forEach(p=>{const v=parseFloat(p.s!=null?p.s:p.state),t=sec(p);if(isNaN(v)||t==null||isNaN(t))return;const m=toM(t*1000);if(m<=1440)pts.push({m,v})});
+    if(!pts.length){ // tartalék: 5 perces statisztika
+      try{
+        const r2=await bridge("ws",{type:"recorder/statistics_during_period",start_time:a.toISOString(),end_time:end.toISOString(),statistic_ids:[sid],period:"5minute",types:["mean"]},25000);
+        ((r2&&r2[sid])||[]).forEach(p=>{const v=p.mean!=null?p.mean:p.state,t=typeof p.start==="string"?Date.parse(p.start):p.start;if(v==null||t==null||isNaN(v))return;const m=toM(t+150000);if(m<=1440)pts.push({m,v})});
+      }catch(e){}
+    }
+    if(!same())return;
+    HIST.pts=pts;
+    msg(pts.length?"":"Nincs előzmény adat ehhez az entitáshoz erre a napra: "+sid+" (kattints az újrapróbáláshoz)");
+    renderChart();
+  }catch(e){
+    if(!same())return;
+    if(retry<2){HIST.k="";setTimeout(()=>{if(page==="graph"&&edit===kk)loadHist(retry+1)},2500);return}
+    msg("A mért görbe betöltése nem sikerült: "+e.message+" (kattints az újrapróbáláshoz)");
+  }
 }
+$("hnote").onclick=()=>{HIST.k="";loadHist()};
 async function statusPoll(){
   if(!inHA||!loaded)return;
   try{
